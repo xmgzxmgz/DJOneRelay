@@ -369,7 +369,7 @@ async function oneClick() {
         progress(0, "❌ " + e.message);
     } finally {
         btn.disabled = false;
-        btn.textContent = "开始刷机";
+        btn.textContent = "⚡ 一键刷机";
     }
 }
 
