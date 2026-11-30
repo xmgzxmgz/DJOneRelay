@@ -80,7 +80,19 @@ function handle(m) {
             $("stNet").textContent = m.net || "-";
             $("stOp").textContent = m.operator || "-";
             $("stNum").textContent = m.number || "-";
+            $("hSignal").textContent = m.signal + "/31";
+            $("hNet").textContent = m.net || "—";
+            $("hOp").textContent = m.operator || "未获取运营商";
+            $("hNum").textContent = m.number || "—";
+            // 信号条亮 4 档
+            const lvl = Math.max(1, Math.min(4, Math.round((m.signal || 0) / 8)));
+            document.querySelectorAll(".sigbars i").forEach((b, i) => {
+                b.style.opacity = i < lvl ? "1" : ".22";
+            });
             send({ op: "device.net" });
+            break;
+        case "hello":
+            $("stVoice").textContent = m.voice ? "可用" : "未配置语音桥";
             break;
         case "device.net":
             $("stIP").textContent = (m.ip && m.ip.replace(/^.*"([\d.]+)".*$/, "$1")) || m.ip || "-";
@@ -156,12 +168,16 @@ function renderThreads(items) {
     for (const it of items) {
         const vcode = extractVcode(it.last || "");
         const div = document.createElement("div");
-        div.className = "thread" + (it.unread ? " unread" : "");
+        div.className = "thread";
+        const digits = (it.from || "").replace(/\D/g, "");
+        const avatar = esc((it.name || it.from || "?").slice(-2));
         const last = esc(it.last || "");
         div.innerHTML =
-            '<div class="from"><span>' + esc(it.from || "?") + '</span><span class="n">' + (it.count || 0) + " 条</span></div>" +
-            '<div class="last">' + (vcode ? last.replace(esc(vcode), '<span class="vcode">' + esc(vcode) + "</span>") : last) + "</div>" +
-            '<div class="tm" style="font-size:11px;color:#5b636b">' + esc(it.time || "") + "</div>";
+            '<div class="avatar">' + avatar + "</div>" +
+            '<div class="mid"><div class="name"><span>' + esc(it.from || "?") +
+            (it.unread ? '<span class="unread-badge">' + (it.unread === true ? "•" : it.unread) + "</span>" : "") +
+            '</span><span class="n">' + esc(it.time || "") + "</span></div>" +
+            '<div class="last">' + (vcode ? last.replace(esc(vcode), '<span class="vcode">' + esc(vcode) + "</span>") : last) + "</div></div>";
         div.onclick = () => openThread(it.from);
         box.appendChild(div);
     }
@@ -243,9 +259,10 @@ function renderCallLog(items) {
         const div = document.createElement("div");
         div.className = "callrow";
         div.innerHTML =
-            '<span>' + esc(it.number || "未知") + ' <span class="dir">' + (it.direction === "in" ? "来电" : "呼出") + "</span></span>" +
-            '<span class="dur">' + esc((it.start || "").replace("T", " ").slice(5, 16)) + " · " + fmtDur(it.duration) + "</span>";
-        div.style.cursor = "pointer";
+            '<div class="ic ' + (it.direction === "in" ? "in" : "out") + '">' + (it.direction === "in" ? "↓" : "↑") + "</div>" +
+            '<div class="mid"><div class="num2">' + esc(it.number || "未知") + "</div>" +
+            '<div class="tm">' + esc((it.start || "").replace("T", " ").slice(5, 16)) + "</div></div>" +
+            '<span class="dur">' + fmtDur(it.duration) + "</span>";
         div.onclick = () => { $("callNum").value = it.number || ""; };
         box.appendChild(div);
     }
@@ -375,9 +392,17 @@ window.addEventListener("DOMContentLoaded", () => {
     };
     $("btnFwdSave").onclick = saveForward;
     $("btnFwdClear").onclick = clearForward;
-    document.querySelectorAll(".tabs button").forEach(b => {
+    $("btnSwitch").onclick = () => {
+        const base = $("server2").value.trim();
+        const tok = $("token2").value.trim();
+        if (base) $("server").value = base;
+        if (tok) $("token").value = tok;
+        if (state.ws) { try { state.ws.close(); } catch (e) { } }
+        connect();
+    };
+    document.querySelectorAll(".nav-btn").forEach(b => {
         b.onclick = () => {
-            document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on"));
+            document.querySelectorAll(".nav-btn").forEach(x => x.classList.remove("on"));
             b.classList.add("on");
             const act = b.dataset.tab;
             TABS.forEach(t => {
