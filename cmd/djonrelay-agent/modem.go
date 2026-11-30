@@ -501,6 +501,12 @@ func (m *FakeModem) Cmd(cmd string, timeout time.Duration) (string, error) {
 		return `+COPS: 0,0,"FAKE",7`, nil
 	case cmd == "AT+CNUM":
 		return `+CNUM: "","+86199990000001",129`, nil
+	case cmd == "AT+CGPADDR":
+		return `+CGPADDR: 1,"10.22.33.44"`, nil
+	case cmd == `AT+QENG="servingcell"`:
+		return `+QENG: "servingcell","NOCONN","LTE","BAND3",460,00,EA33E01,255,20,4,-85,-12,-75,4`, nil
+	case cmd == "AT+CPBR=1,50":
+		return "+CPBR: 1,\"+8613800138000\",129,\"" + encodeUCS2("张三") + "\"\n+CPBR: 2,\"+8613900139000\",129,\"" + encodeUCS2("李四") + "\"", nil
 	case strings.HasPrefix(cmd, `AT+CMGL`):
 		var lines []string
 		for _, s := range m.sms {

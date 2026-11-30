@@ -9,6 +9,7 @@ struct ContentView: View {
     @State var smsTo = ""
     @State var smsText = ""
     @State var callNum = ""
+    @State var openThread: String?
 
     var body: some View {
         NavigationStack {
@@ -32,8 +33,7 @@ struct ContentView: View {
                     case 0: statusView
                     case 1: smsView
                     default: callView
-                    }
-                }
+                    }                }
                 Spacer()
                 if !r.toast.isEmpty {
                     Text(r.toast).font(.footnote).padding(8)
@@ -65,34 +65,48 @@ struct ContentView: View {
             LabeledContent("网络", value: r.status.net)
             LabeledContent("运营商", value: r.status.operatorName)
             LabeledContent("本机号", value: r.status.number)
+            LabeledContent("数据 IP", value: r.ip)
             Button("刷新状态") { r.refreshStatus() }
         }
     }
 
     private var smsView: some View {
-        List {
-            Section("发送") {
-                TextField("收件人", text: $smsTo)
-                TextField("内容", text: $smsText, axis: .vertical)
-                Button("发送") {
-                    r.sendSms(to: smsTo, text: smsText)
-                    smsText = ""
-                }.disabled(smsTo.isEmpty || smsText.isEmpty)
-            }
-            Section("收件箱") {
-                Button("刷新列表") { r.refreshSms() }
-                ForEach(r.sms) { it in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(it.from).foregroundColor(.blue).font(.subheadline)
-                            if it.unread { Text("●").font(.caption2).foregroundColor(.orange) }
-                            Spacer()
+        Group {
+            if let from = openThread {
+                List {
+                    Button("‹ 返回会话列表") { openThread = nil; r.refreshThreads() }
+                        .buttonStyle(.borderless)
+                    ForEach(r.sms) { it in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(it.text).font(.subheadline)
                             Text(it.time).font(.caption2).foregroundStyle(.secondary)
-                            Button(role: .destructive) { r.delSms(it.id) } label: {
-                                Text("删").font(.caption2)
-                            }.buttonStyle(.borderless)
                         }
-                        Text(it.text).font(.subheadline)
+                    }
+                    Section("回复") {
+                        TextField("内容", text: $smsText, axis: .vertical)
+                        Button("发送") { r.sendSms(to: from, text: smsText); smsText = "" }
+                            .disabled(smsText.isEmpty)
+                    }
+                }
+            } else {
+                List {
+                    Button("刷新会话") { r.refreshThreads() }
+                    ForEach(r.threads) { t in
+                        Button {
+                            openThread = t.from
+                            r.openThread(t.from)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text(t.from).foregroundColor(.blue).font(.subheadline)
+                                    if t.unread { Text("●").font(.caption2).foregroundColor(.orange) }
+                                    Spacer()
+                                    Text("\(t.count) 条").font(.caption2).foregroundStyle(.secondary)
+                                }
+                                Text(t.last).font(.footnote).lineLimit(1)
+                                Text(t.time).font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }.buttonStyle(.borderless)
                     }
                 }
             }
@@ -116,6 +130,22 @@ struct ContentView: View {
                 }
                 Text(r.voiceCap ? "语音通道可用" : "本模块未配置语音桥，仅信令")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("呼叫记录") {
+                Button("刷新记录") { r.refreshCallLog() }
+                ForEach(r.callLog) { it in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(it.number).font(.subheadline)
+                            Text("\(it.direction == "in" ? "来电" : "呼出") · \(it.start.prefix(16).replacingOccurrences(of: "T", with: " "))")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("\(it.duration)s").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { callNum = it.number }
+                }
             }
         }
     }

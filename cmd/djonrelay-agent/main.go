@@ -3,14 +3,18 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"flag"
 	"io"
 	"log"
 	"net"
+	nethttp "net/http"
+	url2 "net/url"
 	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -159,9 +163,13 @@ func handleCtrl(modem Modem, c net.Conn) {
 	defer c.Close()
 	ctx := &connCtx{modem: modem, w: &jsonWriter{c: c}, c: c}
 
-	// 异步事件分发
+	// 异步事件分发 + 通话记录/短信转发钩子
 	done := make(chan struct{})
 	defer close(done)
+	var curCall struct {
+		number, dir string
+		start       time.Time
+	}
 	go func() {
 		for {
 			select {
@@ -169,8 +177,27 @@ func handleCtrl(modem Modem, c net.Conn) {
 				switch ev.Kind {
 				case "sms":
 					ctx.w.send(map[string]any{"ev": "sms.recv", "from": ev.From, "text": ev.Text, "time": ev.Time})
+					forwardSMS(ev.From, ev.Text)
 				case "call":
 					ctx.w.send(map[string]any{"ev": "call.state", "state": ev.State, "number": ev.Number})
+					switch ev.State {
+					case "dialing":
+						curCall.number, curCall.dir = ev.Number, "out"
+						curCall.start = time.Now()
+					case "incoming":
+						curCall.number, curCall.dir = ev.Number, "in"
+						curCall.start = time.Now()
+					case "ended":
+						if curCall.number != "" {
+							dur := int(time.Since(curCall.start).Seconds())
+							if dur < 0 || dur > 86400 {
+								dur = 0
+							}
+							recordCall(callRecord{Number: curCall.number, Direction: curCall.dir,
+								Start: curCall.start.UTC().Format(time.RFC3339), Duration: dur})
+							curCall.number = ""
+						}
+					}
 				}
 			case <-done:
 				return
@@ -285,6 +312,98 @@ func handleCtrl(modem Modem, c net.Conn) {
 				resp["ok"] = true
 			}
 			ctx.w.send(resp)
+		case "sms.threads":
+			// 会话聚合：按号码分组，返回最近消息 + 条数 + 未读标记
+			s, err := modem.Cmd(`AT+CMGL="ALL"`, 6*time.Second)
+			if err != nil {
+				ctx.w.send(map[string]any{"ev": "error", "what": "读短信失败: " + err.Error()})
+				continue
+			}
+			all := parseCMGL(s)
+			type th struct {
+				from, last, lastTime string
+				count, unread        int
+				lastIdx              int
+			}
+			byFrom := map[string]*th{}
+			var order []string
+			for i := len(all) - 1; i >= 0; i-- { // 从新到旧
+				it := all[i]
+				key := decodeUCS2IfHex(it.from)
+				t, ok := byFrom[key]
+				if !ok {
+					t = &th{from: key, lastIdx: i}
+					byFrom[key] = t
+					order = append(order, key)
+				}
+				t.count++
+				t.unread++
+				if t.last == "" {
+					t.last = decodeUCS2IfHex(it.text)
+					t.lastTime = it.time
+				}
+			}
+			items := []map[string]any{}
+			for _, k := range order {
+				t := byFrom[k]
+				items = append(items, map[string]any{
+					"from": k, "last": t.last, "time": t.lastTime,
+					"count": t.count, "unread": t.unread > 0,
+				})
+			}
+			ctx.w.send(map[string]any{"ev": "sms.threads", "items": items})
+		case "sms.thread":
+			from, _ := req["from"].(string)
+			s, err := modem.Cmd(`AT+CMGL="ALL"`, 6*time.Second)
+			if err != nil {
+				ctx.w.send(map[string]any{"ev": "error", "what": "读短信失败: " + err.Error()})
+				continue
+			}
+			items := []map[string]any{}
+			for _, it := range parseCMGL(s) {
+				if decodeUCS2IfHex(it.from) != from {
+					continue
+				}
+				items = append(items, map[string]any{
+					"id": it.idx, "from": from, "text": decodeUCS2IfHex(it.text),
+					"time": it.time, "unread": true,
+				})
+			}
+			ctx.w.send(map[string]any{"ev": "sms.thread", "from": from, "items": items})
+		case "contact.list":
+			out, err := modem.Cmd("AT+CPBR=1,50", 6*time.Second)
+			contacts := []map[string]any{}
+			if err == nil {
+				for _, line := range strings.Split(out, "\n") {
+					line = strings.TrimSpace(line)
+					if !strings.HasPrefix(line, "+CPBR:") {
+						continue
+					}
+					body := strings.TrimPrefix(line, "+CPBR:")
+					f := splitQuotedCSV(body)
+					if len(f) >= 4 {
+						contacts = append(contacts, map[string]any{
+							"name": decodeUCS2IfHex(f[3]), "number": f[1],
+						})
+					}
+				}
+			}
+			ctx.w.send(map[string]any{"ev": "contact.list", "items": contacts, "ok": err == nil})
+		case "call.log":
+			ctx.w.send(map[string]any{"ev": "call.log", "items": loadCallLog()})
+		case "device.net":
+			ip, _ := modem.Cmd("AT+CGPADDR", 3*time.Second)
+			cell, _ := modem.Cmd(`AT+QENG="servingcell"`, 4*time.Second)
+			ctx.w.send(map[string]any{"ev": "device.net", "ip": lastLine(ip), "cell": lastLine(cell)})
+		case "forward.get":
+			ctx.w.send(map[string]any{"ev": "forward.cfg", "url": loadForwardURL()})
+		case "forward.set":
+			url, _ := req["url"].(string)
+			if err := saveForwardURL(url); err != nil {
+				ctx.w.send(map[string]any{"ev": "forward.saved", "ok": false, "err": err.Error()})
+			} else {
+				ctx.w.send(map[string]any{"ev": "forward.saved", "ok": true, "url": url})
+			}
 		case "modem.disguise":
 			// 一键伪装成标准 Quectel EC25：AT+QCFG="usbcfg",0x2C7C,0x0125
 			// 写入后模块重启生效（连接会断，客户端重连即可）。
@@ -323,6 +442,133 @@ func intOf(v any) int {
 		return n
 	}
 	return 0
+}
+
+// simOp 之前先补几个小工具函数：行处理 / CSV 拆分 / 通话记录 / 转发配置
+func lastLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.LastIndex(s, "\n"); i >= 0 {
+		s = s[i+1:]
+	}
+	return s
+}
+
+// splitQuotedCSV 拆分带引号字段的逗号分隔行（+CPBR 等 AT 响应）
+func splitQuotedCSV(s string) []string {
+	var out []string
+	var cur strings.Builder
+	inQ := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '"':
+			inQ = !inQ
+		case c == ',' && !inQ:
+			out = append(out, strings.TrimSpace(cur.String()))
+			cur.Reset()
+		default:
+			cur.WriteByte(c)
+		}
+	}
+	out = append(out, strings.TrimSpace(cur.String()))
+	return out
+}
+
+// ---------- 通话记录（模组侧持久化，容量 200 条滚动） ----------
+
+type callRecord struct {
+	Number   string `json:"number"`
+	Direction string `json:"direction"` // out / in
+	Start    string `json:"start"`
+	Duration int    `json:"duration"`
+}
+
+var callMu sync.Mutex
+
+func callLogFile() string { return envOr("DJONRELAY_HOME", "/data/djonrelay") + "/callhistory.json" }
+
+func loadCallLog() []callRecord {
+	callMu.Lock()
+	defer callMu.Unlock()
+	b, err := os.ReadFile(callLogFile())
+	if err != nil {
+		return []callRecord{}
+	}
+	var list []callRecord
+	_ = json.Unmarshal(b, &list)
+	if list == nil {
+		list = []callRecord{}
+	}
+	return list
+}
+
+func recordCall(rec callRecord) {
+	callMu.Lock()
+	defer callMu.Unlock()
+	list := []callRecord{}
+	if b, err := os.ReadFile(callLogFile()); err == nil {
+		_ = json.Unmarshal(b, &list)
+	}
+	list = append([]callRecord{rec}, list...) // 新的在前
+	if len(list) > 200 {
+		list = list[:200]
+	}
+	if b, err := json.MarshalIndent(list, "", " "); err == nil {
+		_ = os.WriteFile(callLogFile(), b, 0o644)
+	}
+}
+
+// ---------- 短信转发（Bark / 自定义 webhook） ----------
+
+func forwardConfFile() string {
+	return envOr("DJONRELAY_HOME", "/data/djonrelay") + "/forward.json"
+}
+
+func loadForwardURL() string {
+	b, err := os.ReadFile(forwardConfFile())
+	if err != nil {
+		return ""
+	}
+	var cfg struct {
+		URL string `json:"url"`
+	}
+	if json.Unmarshal(b, &cfg) == nil {
+		return cfg.URL
+	}
+	return ""
+}
+
+func saveForwardURL(url string) error {
+	if url == "" {
+		return os.Remove(forwardConfFile())
+	}
+	b, _ := json.MarshalIndent(map[string]string{"url": url}, "", " ")
+	return os.WriteFile(forwardConfFile(), b, 0o600)
+}
+
+// forwardSMS 异步推送新短信（不阻塞事件循环）
+func forwardSMS(from, text string) {
+	url := loadForwardURL()
+	if url == "" {
+		return
+	}
+	go func() {
+		client := &nethttp.Client{Timeout: 6 * time.Second}
+		if strings.Contains(url, "api.day.app") {
+			// Bark: GET {url}/{title}/{body}
+			u := strings.TrimRight(url, "/") + "/" + url2.PathEscape(from) + "/" + url2.PathEscape(text)
+			resp, err := client.Get(u)
+			if err == nil {
+				resp.Body.Close()
+			}
+			return
+		}
+		payload, _ := json.Marshal(map[string]string{"from": from, "text": text})
+		resp, err := client.Post(url, "application/json", bytes.NewReader(payload))
+		if err == nil {
+			resp.Body.Close()
+		}
+	}()
 }
 
 // ---------------------------------------------------------------------------

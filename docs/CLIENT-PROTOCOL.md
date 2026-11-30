@@ -36,6 +36,12 @@
 {"op":"sim.list"}                           // eSIM Profile 列表（模块需有 lpac）
 {"op":"sim.enable","iccid":"8986..."}       // 启用 Profile
 {"op":"sim.delete","iccid":"8986..."}       // 删除 Profile（不可逆）
+{"op":"sms.threads"}                        // 会话聚合（按号码分组，含未读/条数）
+{"op":"sms.thread","from":"+86..."}         // 取单个会话全部消息
+{"op":"contact.list"}                       // SIM 电话本（AT+CPBR）
+{"op":"call.log"}                           // 呼叫记录（模组侧持久化，200 条滚动）
+{"op":"device.net"}                         // 数据 IP + 蜂窝小区信息
+{"op":"forward.get"} / {"op":"forward.set","url":"https://api.day.app/KEY"}  // 短信转发配置（Bark 或 webhook）
 ```
 
 ### 2.2 模块 → 客户端（响应与事件）
@@ -58,6 +64,12 @@
 {"ev":"disguise","ok":true,"msg":"已写入 EC25 身份，模块重启中"}
 {"ev":"sim.list","items":[{"iccid":"...","nickname":"...","state":"enabled"}]}
 {"ev":"sim.done","ok":true,"msg":"..."}
+{"ev":"sms.threads","items":[{"from":"+86...","last":"...","time":"...","count":2,"unread":true}]}
+{"ev":"sms.thread","from":"+86...","items":[...]}
+{"ev":"contact.list","items":[{"name":"...","number":"+86..."}]}
+{"ev":"call.log","items":[{"number":"+86...","direction":"out|in","start":"...","duration":42}]}
+{"ev":"device.net","ip":"+CGPADDR: 1,\"10.0.0.1\"","cell":"+QENG: ..."}
+{"ev":"forward.cfg","url":"..."} / {"ev":"forward.saved","ok":true}
 ```
 
 `call.state` 状态机：`incoming`（来电）→ `active`（`call.answer`）→ `ended`；
@@ -85,7 +97,15 @@ serverd 内置两个 WS 端点，供浏览器使用（浏览器无法连裸 TCP�
 | Android | `clients/android/` | 原生 TCP（`CLIENT <token>` 首行） |
 | iOS | `clients/ios/` | Network.framework TCP（同上） |
 
-## 6. 设计约束（模块侧，写实现前必读）
+## 6. v2 扩展说明（CellDock 式客户端能力）
+
+- **会话聚合**在模组侧完成（agent 对 CMGL 结果分组），客户端无需缓存全量短信。
+- **呼叫记录**由 agent 持久化（`/data/djonrelay/callhistory.json`，200 条滚动），
+  重启不丢；方向与时长由 agent 状态机推算。
+- **短信转发**：agent 收到新短信后异步推送（Bark 走 GET path，其它 URL 走
+  POST JSON `{from, text}`），不阻塞信令。
+
+## 7. 设计约束（模块侧，写实现前必读）
 
 - 模块内存仅 ~43MB：agent 必须 `GOMEMLIMIT` 限流、禁止全量缓存短信历史。
 - 客户端可能随时断开：所有会话状态以模块为准，重连后重新 `hello`/`status`。

@@ -1,13 +1,15 @@
-// DJOneRelay Web 控制台 —— 经 WebSocket 网关访问模块（协议见 docs/CLIENT-PROTOCOL.md）
+// DJOneRelay Web 控制台 —— CellDock 式五页结构（消息/通话/设备/工具/设置）
+// 经 WebSocket 网关访问模块（协议见 docs/CLIENT-PROTOCOL.md）
 "use strict";
 
 const $ = id => document.getElementById(id);
 const state = {
-    ws: null,          // 控制面 WS
-    audio: null,       // 语音 WS（WebAudio 播放）
+    ws: null,
+    audio: null,
     connected: false,
     voice: false,
     callState: "",
+    curThread: "",     // 当前打开的会话号码
 };
 
 function toast(s) {
@@ -30,9 +32,8 @@ function connect() {
     const base = wsBase();
     const token = $("token").value.trim();
     if (!token) { toast("请填 Token"); return; }
-    localStorage.setItem("djonrelay.server", base);
-    localStorage.setItem("djonrelay.token", token);
-    setProgress(false);
+    localStorage.setItem("simrelay.server", base);
+    localStorage.setItem("simrelay.token", token);
     const url = base + "/ws/7575?token=" + encodeURIComponent(token);
     const ws = new WebSocket(url);
     state.ws = ws;
@@ -43,7 +44,9 @@ function connect() {
         $("main").classList.remove("hidden");
         send({ op: "hello" });
         refreshStatus();
-        refreshSms();
+        loadThreads();
+        loadCallLog();
+        send({ op: "forward.get" });
     };
     ws.onclose = () => {
         state.connected = false;
@@ -63,8 +66,6 @@ function send(obj) {
     if (state.ws && state.ws.readyState === 1) state.ws.send(JSON.stringify(obj));
 }
 
-function setProgress(on) { /* 占位：可加连接中动效 */ }
-
 // ---------- 消息处理 ----------
 function handle(m) {
     switch (m.ev) {
@@ -79,20 +80,41 @@ function handle(m) {
             $("stNet").textContent = m.net || "-";
             $("stOp").textContent = m.operator || "-";
             $("stNum").textContent = m.number || "-";
+            send({ op: "device.net" });
             break;
-        case "sms.list":
-            renderSms(m.items || []);
+        case "device.net":
+            $("stIP").textContent = (m.ip && m.ip.replace(/^.*"([\d.]+)".*$/, "$1")) || m.ip || "-";
+            break;
+        case "sms.threads":
+            renderThreads(m.items || []);
+            break;
+        case "sms.thread":
+            renderThreadMsgs(m.items || []);
             break;
         case "sms.sent":
-            if (m.ok) { toast("短信已发送"); $("smsText").value = ""; }
-            else toast("发送失败：" + (m.err || "?"));
+            if (m.ok) {
+                toast("短信已发送");
+                $("smsText").value = ""; $("smsNewText").value = "";
+                if (state.curThread) setTimeout(() => openThread(state.curThread), 500);
+                else setTimeout(loadThreads, 500);
+            } else toast("发送失败：" + (m.err || "?"));
             break;
         case "sms.recv":
             toast("新短信：" + m.from);
-            refreshSms();
+            if (state.curThread === m.from) setTimeout(() => openThread(m.from), 500);
+            else setTimeout(loadThreads, 500);
             break;
         case "call.state":
             setCallState(m.state, m.number);
+            break;
+        case "call.log":
+            renderCallLog(m.items || []);
+            break;
+        case "forward.cfg":
+            $("fwdUrl").value = m.url || "";
+            break;
+        case "forward.saved":
+            toast(m.ok ? "转发配置已保存到模组" : "保存失败：" + m.err);
             break;
         case "error":
             toast("错误：" + m.what);
@@ -114,6 +136,138 @@ function handle(m) {
     }
 }
 
+// ---------- 消息页 ----------
+const VCODE_RE = /(?<!\d)(\d{4,8})(?!\d)/; // 简易验证码提取：4-8 位独立数字
+
+function extractVcode(text) {
+    const m = text.match(/验证码|code/i) ? text.match(VCODE_RE) : null;
+    return m ? m[1] : "";
+}
+
+function loadThreads() { send({ op: "sms.threads" }); }
+
+function renderThreads(items) {
+    const box = $("threads");
+    box.innerHTML = "";
+    if (!items.length) {
+        box.innerHTML = '<div class="hint">暂无短信会话</div>';
+        return;
+    }
+    for (const it of items) {
+        const vcode = extractVcode(it.last || "");
+        const div = document.createElement("div");
+        div.className = "thread" + (it.unread ? " unread" : "");
+        const last = esc(it.last || "");
+        div.innerHTML =
+            '<div class="from"><span>' + esc(it.from || "?") + '</span><span class="n">' + (it.count || 0) + " 条</span></div>" +
+            '<div class="last">' + (vcode ? last.replace(esc(vcode), '<span class="vcode">' + esc(vcode) + "</span>") : last) + "</div>" +
+            '<div class="tm" style="font-size:11px;color:#5b636b">' + esc(it.time || "") + "</div>";
+        div.onclick = () => openThread(it.from);
+        box.appendChild(div);
+    }
+}
+
+function openThread(from) {
+    state.curThread = from;
+    $("threadList").style.display = "none";
+    $("composeNew").style.display = "none";
+    $("btnNewMsg").style.display = "none";
+    $("threadView").style.display = "block";
+    $("threadFrom").textContent = from;
+    send({ op: "sms.thread", from });
+}
+
+function backToThreads() {
+    state.curThread = "";
+    $("threadView").style.display = "none";
+    $("composeNew").style.display = "none";
+    $("btnNewMsg").style.display = "";
+    $("threadList").style.display = "block";
+    loadThreads();
+}
+
+function renderThreadMsgs(items) {
+    const box = $("threadMsgs");
+    box.innerHTML = "";
+    for (const it of items) {
+        const b = document.createElement("div");
+        // 模块存储的短信都是收到的（本机没有发件箱），统一按对方气泡显示
+        b.className = "bubble them";
+        const vcode = extractVcode(it.text || "");
+        b.innerHTML = esc(it.text || "") +
+            '<div style="font-size:10px;color:#7a8694;margin-top:4px">' + esc(it.time || "") + "</div>" +
+            (vcode ? '<span class="vcode-tag" data-code="' + esc(vcode) + '">验证码 ' + esc(vcode) + " · 点击复制</span>" : "");
+        box.appendChild(b);
+    }
+    box.querySelectorAll(".vcode-tag").forEach(tag => {
+        tag.onclick = () => {
+            navigator.clipboard.writeText(tag.dataset.code).then(() => toast("验证码已复制：" + tag.dataset.code));
+        };
+    });
+    box.scrollTop = box.scrollHeight;
+}
+
+function sendSms() {
+    const text = $("smsText").value.trim();
+    if (!state.curThread || !text) { toast("填内容"); return; }
+    send({ op: "sms.send", to: state.curThread, text });
+}
+function sendNewSms() {
+    const to = $("smsTo").value.trim();
+    const text = $("smsNewText").value.trim();
+    if (!to || !text) { toast("填收件人和内容"); return; }
+    send({ op: "sms.send", to, text });
+}
+
+// ---------- 通话页 ----------
+function setCallState(st, number) {
+    state.callState = st;
+    const names = { dialing: "拨号中", ringing: "对方振铃", incoming: "来电", active: "通话中", ended: "已挂断" };
+    $("callState").textContent = (names[st] || st) + (number ? " · " + number : "");
+    $("btnHangup").classList.toggle("hidden", st === "ended" || st === "");
+    $("btnAnswer").classList.toggle("hidden", st !== "incoming");
+    if (st === "active" && state.voice) startAudio();
+    if (st === "ended") { stopAudio(); setTimeout(loadCallLog, 600); }
+}
+
+function loadCallLog() { send({ op: "call.log" }); }
+
+function renderCallLog(items) {
+    const box = $("callLog");
+    box.innerHTML = "";
+    if (!items.length) {
+        box.innerHTML = '<div class="hint">暂无通话记录</div>';
+        return;
+    }
+    for (const it of items.slice(0, 30)) {
+        const div = document.createElement("div");
+        div.className = "callrow";
+        div.innerHTML =
+            '<span>' + esc(it.number || "未知") + ' <span class="dir">' + (it.direction === "in" ? "来电" : "呼出") + "</span></span>" +
+            '<span class="dur">' + esc((it.start || "").replace("T", " ").slice(5, 16)) + " · " + fmtDur(it.duration) + "</span>";
+        div.style.cursor = "pointer";
+        div.onclick = () => { $("callNum").value = it.number || ""; };
+        box.appendChild(div);
+    }
+}
+
+function fmtDur(s) {
+    s = s || 0;
+    if (s < 60) return s + " 秒";
+    return Math.floor(s / 60) + " 分 " + (s % 60) + " 秒";
+}
+
+function dial() {
+    const n = $("callNum").value.trim();
+    if (!n) { toast("填号码"); return; }
+    send({ op: "call.dial", number: n });
+}
+function answer() { send({ op: "call.answer" }); }
+function hangup() { send({ op: "call.hangup" }); }
+
+// ---------- 设备页 ----------
+function refreshStatus() { send({ op: "status" }); }
+
 // ---------- 工具页 ----------
 function atLogAppend(s) {
     const el = $("atLog");
@@ -130,9 +284,9 @@ function renderSim(m) {
     const box = $("simList");
     if (m.items) {
         box.innerHTML = m.items.map(it =>
-            '<div class="sms"><div class="from">' + esc(it.nickname || it.iccid) +
-            ' · ' + (it.state === "enabled" ? "✅启用" : "停用") + '</div>' +
-            '<div class="tm">' + esc(it.iccid) +
+            '<div class="thread"><div class="from"><span>' + esc(it.nickname || it.iccid) +
+            " · " + (it.state === "enabled" ? "✅启用" : "停用") + "</span></div>" +
+            '<div class="tm" style="font-size:11px;color:#5b636b">' + esc(it.iccid) +
             ' <a href="#" data-en="' + esc(it.iccid) + '">启用</a> · <a href="#" data-del="' + esc(it.iccid) + '">删除</a></div></div>'
         ).join("");
         box.querySelectorAll("[data-en]").forEach(a => a.onclick = (e) => { e.preventDefault(); send({ op: "sim.enable", iccid: a.dataset.en }); });
@@ -141,78 +295,29 @@ function renderSim(m) {
             if (confirm("确认删除该 eSIM Profile？此操作不可逆。")) send({ op: "sim.delete", iccid: a.dataset.del });
         });
     } else if (m.text) {
-        box.innerHTML = '<div class="tm" style="white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace">' + esc(m.text) + "</div>";
+        box.innerHTML = '<div class="hint" style="white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace">' + esc(m.text) + "</div>";
     }
 }
 
-// ---------- 状态 ----------
-function refreshStatus() { send({ op: "status" }); }
-
-// ---------- 短信 ----------
-function refreshSms() { send({ op: "sms.list", start: 0, count: 30 }); }
-
-function renderSms(items) {
-    const box = $("smsList");
-    box.innerHTML = "";
-    for (const it of items) {
-        const div = document.createElement("div");
-        div.className = "sms" + (it.unread ? " unread" : "");
-        div.innerHTML =
-            '<div class="from">' + esc(it.from || "?") + "</div>" +
-            '<div class="txt">' + esc(it.text || "") + "</div>" +
-            '<div class="tm">' + esc(it.time || "") + ' · <a href="#" data-del="' + esc(String(it.id)) + '">删除</a></div>';
-        box.appendChild(div);
-    }
-    box.querySelectorAll("[data-del]").forEach(a => {
-        a.onclick = (e) => {
-            e.preventDefault();
-            send({ op: "sms.del", id: a.dataset.del });
-            setTimeout(refreshSms, 400);
-        };
-    });
+// ---------- 设置页 ----------
+function saveForward() {
+    send({ op: "forward.set", url: $("fwdUrl").value.trim() });
+}
+function clearForward() {
+    $("fwdUrl").value = "";
+    send({ op: "forward.set", url: "" });
 }
 
-function esc(s) {
-    return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-
-function sendSms() {
-    const to = $("smsTo").value.trim();
-    const text = $("smsText").value;
-    if (!to || !text) { toast("填收件人和内容"); return; }
-    send({ op: "sms.send", to, text });
-}
-
-// ---------- 通话 ----------
-function setCallState(st, number) {
-    state.callState = st;
-    const names = { dialing: "拨号中", ringing: "对方振铃", incoming: "来电", active: "通话中", ended: "已挂断" };
-    $("callState").textContent = (names[st] || st) + (number ? " · " + number : "");
-    $("btnHangup").classList.toggle("hidden", st === "ended" || st === "");
-    $("btnAnswer").classList.toggle("hidden", st !== "incoming");
-    if (st === "active" && state.voice) startAudio();
-    if (st === "ended") stopAudio();
-}
-
-function dial() {
-    const n = $("callNum").value.trim();
-    if (!n) { toast("填号码"); return; }
-    send({ op: "call.dial", number: n });
-}
-function answer() { send({ op: "call.answer" }); }
-function hangup() { send({ op: "call.hangup" }); }
-
-// ---------- 音频（实验性：WebAudio 播 8kHz PCM 下行；上行暂缺） ----------
-let audioCtx = null, audioNode = null, audioWs = null;
+// ---------- 音频（实验性：WebAudio 播 8kHz PCM 下行） ----------
+let audioCtx = null, audioWs = null;
 
 function startAudio() {
     if (audioWs) return;
-    const token = localStorage.getItem("djonrelay.token");
+    const token = localStorage.getItem("simrelay.token");
     audioWs = new WebSocket(wsBase() + "/ws/7580?token=" + encodeURIComponent(token));
     audioWs.binaryType = "arraybuffer";
     audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
     audioWs.onmessage = (e) => {
-        // 8kHz 16-bit LE mono → Float32 → 播放
         const raw = new Int16Array(e.data);
         const f = new Float32Array(raw.length);
         for (let i = 0; i < raw.length; i++) f[i] = raw[i] / 32768;
@@ -231,31 +336,35 @@ function stopAudio() {
 }
 
 // ---------- UI 绑定 ----------
+function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+const TABS = ["msg", "call", "device", "tools", "settings"];
+
 window.addEventListener("DOMContentLoaded", () => {
-    $("server").value = localStorage.getItem("djonrelay.server") || "";
-    $("token").value = localStorage.getItem("djonrelay.token") || "";
+    $("server").value = localStorage.getItem("simrelay.server") || "";
+    $("token").value = localStorage.getItem("simrelay.token") || "";
     $("btnConnect").onclick = connect;
     $("btnForget").onclick = () => {
-        localStorage.removeItem("djonrelay.server");
-        localStorage.removeItem("djonrelay.token");
+        localStorage.removeItem("simrelay.server");
+        localStorage.removeItem("simrelay.token");
         toast("已清除记忆");
     };
-    $("btnRefresh").onclick = refreshStatus;
-    $("btnSmsList").onclick = refreshSms;
+    $("btnThreads").onclick = loadThreads;
+    $("btnBack").onclick = backToThreads;
+    $("btnNewMsg").onclick = () => {
+        $("threadList").style.display = "none";
+        $("threadView").style.display = "none";
+        $("composeNew").style.display = "block";
+    };
     $("btnSmsSend").onclick = sendSms;
+    $("btnSmsNewSend").onclick = sendNewSms;
+    $("btnCallLog").onclick = loadCallLog;
+    $("btnRefresh").onclick = refreshStatus;
     $("btnDial").onclick = dial;
     $("btnAnswer").onclick = answer;
     $("btnHangup").onclick = hangup;
-    document.querySelectorAll(".tabs button").forEach(b => {
-        b.onclick = () => {
-            document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on"));
-            b.classList.add("on");
-            ["status", "sms", "call", "tools", "tools2"].forEach(t => {
-                const el = $("tab-" + t);
-                if (el) el.classList.toggle("hidden", t !== b.dataset.tab && t !== (b.dataset.tab === "tools" ? "tools2" : b.dataset.tab));
-            });
-        };
-    });
     $("btnAtSend").onclick = sendAt;
     $("atCmd").addEventListener("keydown", e => { if (e.key === "Enter") sendAt(); });
     $("btnSimList").onclick = () => send({ op: "sim.list" });
@@ -264,6 +373,21 @@ window.addEventListener("DOMContentLoaded", () => {
             send({ op: "modem.disguise", confirm: true });
         }
     };
-    // 有记忆则自动连
-    if (localStorage.getItem("djonrelay.token")) connect();
+    $("btnFwdSave").onclick = saveForward;
+    $("btnFwdClear").onclick = clearForward;
+    document.querySelectorAll(".tabs button").forEach(b => {
+        b.onclick = () => {
+            document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on"));
+            b.classList.add("on");
+            const act = b.dataset.tab;
+            TABS.forEach(t => {
+                const el = $("tab-" + t);
+                if (!el) return;
+                let show = t === act;
+                if (act === "tools" && (t === "tools" || t === "tools2")) show = true;
+                el.classList.toggle("hidden", !show);
+            });
+        };
+    });
+    if (localStorage.getItem("simrelay.token")) connect();
 });

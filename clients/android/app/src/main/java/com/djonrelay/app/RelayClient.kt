@@ -14,8 +14,10 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 
-data class Status(val signal: Int = 0, val net: String = "", val operator: String = "", val number: String = "")
+data class Status(val signal: Int = 0, val net: String = "", val operator: String = "", val number: String = "", val ip: String = "")
 data class SmsItem(val id: String, val from: String, val text: String, val time: String, val unread: Boolean)
+data class ThreadItem(val from: String, val last: String, val time: String, val count: Int, val unread: Boolean)
+data class CallRec(val number: String, val direction: String, val start: String, val duration: Int)
 
 class RelayClient(private val scope: CoroutineScope) {
 
@@ -33,6 +35,8 @@ class RelayClient(private val scope: CoroutineScope) {
     val connected = MutableStateFlow(false)
     val status = MutableStateFlow(Status())
     val smsList = MutableStateFlow<List<SmsItem>>(emptyList())
+    val threads = MutableStateFlow<List<ThreadItem>>(emptyList())
+    val callLog = MutableStateFlow<List<CallRec>>(emptyList())
     val callState = MutableStateFlow("" to "")   // (state, number)
     val toast = MutableStateFlow("")
     val voiceCap = MutableStateFlow(false)
@@ -76,7 +80,8 @@ class RelayClient(private val scope: CoroutineScope) {
                 connected.value = true
                 send(json { "op" to "hello" })
                 send(json { "op" to "status" })
-                send(json { "op" to "sms.list"; "start" to 0; "count" to 30 })
+                send(json { "op" to "sms.threads" })
+                send(json { "op" to "call.log" })
                 // 读事件循环
                 while (isActive) {
                     val line = reader.readLine() ?: break
@@ -98,6 +103,34 @@ class RelayClient(private val scope: CoroutineScope) {
             "hello" -> voiceCap.value = m.optBoolean("voice")
             "status" -> status.value = Status(
                 m.optInt("signal"), m.optString("net"), m.optString("operator"), m.optString("number"))
+            "device.net" -> {
+                val s = status.value
+                status.value = s.copy(ip = m.optString("ip").substringAfterLast("\"").substringBefore("\""))
+            }
+            "sms.threads" -> {
+                val arr: JSONArray = m.optJSONArray("items") ?: JSONArray()
+                threads.value = (0 until arr.length()).map { i ->
+                    val it = arr.getJSONObject(i)
+                    ThreadItem(it.optString("from"), it.optString("last"), it.optString("time"),
+                        it.optInt("count"), it.optBoolean("unread"))
+                }
+            }
+            "sms.thread" -> {
+                val arr: JSONArray = m.optJSONArray("items") ?: JSONArray()
+                smsList.value = (0 until arr.length()).map { i ->
+                    val it = arr.getJSONObject(i)
+                    SmsItem(it.optString("id"), it.optString("from"), it.optString("text"),
+                        it.optString("time"), it.optBoolean("unread"))
+                }
+            }
+            "call.log" -> {
+                val arr: JSONArray = m.optJSONArray("items") ?: JSONArray()
+                callLog.value = (0 until arr.length()).map { i ->
+                    val it = arr.getJSONObject(i)
+                    CallRec(it.optString("number"), it.optString("direction"),
+                        it.optString("start"), it.optInt("duration"))
+                }
+            }
             "sms.list" -> {
                 val arr: JSONArray = m.optJSONArray("items") ?: JSONArray()
                 smsList.value = (0 until arr.length()).map { i ->
@@ -108,7 +141,7 @@ class RelayClient(private val scope: CoroutineScope) {
             }
             "sms.recv" -> {
                 toast.value = "新短信：${m.optString("from")}"
-                send(json { "op" to "sms.list"; "start" to 0; "count" to 30 })
+                send(json { "op" to "sms.threads" })
             }
             "call.state" -> {
                 callState.value = m.optString("state") to m.optString("number")
@@ -135,9 +168,11 @@ class RelayClient(private val scope: CoroutineScope) {
     }
 
     fun refreshStatus() = send(json { "op" to "status" })
-    fun refreshSms() = send(json { "op" to "sms.list"; "start" to 0; "count" to 30 })
+    fun refreshThreads() = send(json { "op" to "sms.threads" })
+    fun openThread(from: String) = send(json { "op" to "sms.thread"; "from" to from })
+    fun refreshCallLog() = send(json { "op" to "call.log" })
     fun sendSms(to: String, text: String) = send(json { "op" to "sms.send"; "to" to to; "text" to text })
-    fun delSms(id: String) { send(json { "op" to "sms.del"; "id" to id }); scope.launch { delay(400); refreshSms() } }
+    fun delSms(id: String) { send(json { "op" to "sms.del"; "id" to id }); scope.launch { delay(400); refreshThreads() } }
     fun dial(number: String) = send(json { "op" to "call.dial"; "number" to number })
     fun answer() = send(json { "op" to "call.answer" })
     fun hangup() = send(json { "op" to "call.hangup" })

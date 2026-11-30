@@ -19,12 +19,32 @@ struct SmsItem: Identifiable, Codable {
     var unread: Bool
 }
 
+struct ThreadItem: Identifiable {
+    var id: String { from }
+    var from: String
+    var last: String
+    var time: String
+    var count: Int
+    var unread: Bool
+}
+
+struct CallRec: Identifiable {
+    var id: String { number + start }
+    var number: String
+    var direction: String
+    var start: String
+    var duration: Int
+}
+
 final class RelayConnection: ObservableObject {
     static let shared = RelayConnection()
 
     @Published var connected = false
     @Published var status = ModuleStatus()
     @Published var sms: [SmsItem] = []
+    @Published var threads: [ThreadItem] = []
+    @Published var callLog: [CallRec] = []
+    @Published var ip = ""
     @Published var callState = ""      // dialing/ringing/incoming/active/ended
     @Published var callNumber = ""
     @Published var voiceCap = false
@@ -32,6 +52,7 @@ final class RelayConnection: ObservableObject {
 
     var server = ""     // host:port
     var token = ""
+    var openThreadFrom: String?
 
     private var ctrlConn: NWConnection?
     private var audioConn: NWConnection?
@@ -60,7 +81,8 @@ final class RelayConnection: ObservableObject {
                     self?.sendCtrlLine("CLIENT \(self?.token ?? "")")
                     self?.send(json: ["op": "hello"])
                     self?.send(json: ["op": "status"])
-                    self?.send(json: ["op": "sms.list", "start": 0, "count": 30])
+                    self?.send(json: ["op": "sms.threads"])
+                    self?.send(json: ["op": "call.log"])
                 case .failed, .cancelled:
                     self?.connected = false
                 default: break
@@ -123,9 +145,38 @@ final class RelayConnection: ObservableObject {
                                 unread: ($0["unread"] as? Bool) ?? false)
                     }
                 }
+            case "sms.threads":
+                if let items = m["items"] as? [[String: Any]] {
+                    self.threads = items.map {
+                        ThreadItem(from: ($0["from"] as? String) ?? "", last: ($0["last"] as? String) ?? "",
+                                   time: ($0["time"] as? String) ?? "", count: ($0["count"] as? Int) ?? 0,
+                                   unread: ($0["unread"] as? Bool) ?? false)
+                    }
+                }
+            case "sms.thread":
+                if let items = m["items"] as? [[String: Any]] {
+                    self.sms = items.map {
+                        SmsItem(id: "\($0["id"] ?? "")", from: ($0["from"] as? String) ?? "",
+                                text: ($0["text"] as? String) ?? "", time: ($0["time"] as? String) ?? "",
+                                unread: ($0["unread"] as? Bool) ?? false)
+                    }
+                }
+            case "call.log":
+                if let items = m["items"] as? [[String: Any]] {
+                    self.callLog = items.map {
+                        CallRec(number: ($0["number"] as? String) ?? "", direction: ($0["direction"] as? String) ?? "",
+                                start: ($0["start"] as? String) ?? "", duration: ($0["duration"] as? Int) ?? 0)
+                    }
+                }
+            case "device.net":
+                let raw = (m["ip"] as? String) ?? ""
+                if let r = raw.range(of: "\"([0-9.]+)\"", options: .regularExpression) {
+                    self.ip = String(raw[r]).replacingOccurrences(of: "\"", with: "")
+                }
             case "sms.recv":
                 self.toast = "新短信：\(m["from"] ?? "")"
-                self.refreshSms()
+                if self.openThreadFrom != nil { self.openThread(self.openThreadFrom!) }
+                else { self.refreshThreads() }
             case "call.state":
                 self.callState = (m["state"] as? String) ?? ""
                 self.callNumber = (m["number"] as? String) ?? ""
@@ -152,7 +203,9 @@ final class RelayConnection: ObservableObject {
     }
 
     func refreshStatus() { send(json: ["op": "status"]) }
-    func refreshSms() { send(json: ["op": "sms.list", "start": 0, "count": 30]) }
+    func refreshThreads() { send(json: ["op": "sms.threads"]) }
+    func openThread(_ from: String) { send(json: ["op": "sms.thread", "from": from]) }
+    func refreshCallLog() { send(json: ["op": "call.log"]) }
     func sendSms(to: String, text: String) { send(json: ["op": "sms.send", "to": to, "text": text]) }
     func delSms(_ id: String) {
         send(json: ["op": "sms.del", "id": id])
