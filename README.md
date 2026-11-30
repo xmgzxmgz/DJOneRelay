@@ -12,13 +12,13 @@
 
 ## 界面预览
 
-| 网页刷机（/flash/） | 控制台 · 状态（/app/，Web 与手机客户端同构） |
+| 网页刷机（/flash/） | 控制台 · 会话列表（/app/） |
 |---|---|
-| ![网页一键刷机](docs/screenshots/ui-flash.png) | ![控制台·状态](docs/screenshots/ui-console-status.png) |
+| ![网页一键刷机](docs/screenshots/ui-flash.png) | ![控制台·会话](docs/screenshots/ui-console-sms.png) |
 
-| 控制台 · 短信 | 控制台 · 工具（AT 控制台 / eSIM / 伪装） |
+| 会话详情（验证码可点击复制） | 设备状态 + 呼叫记录 |
 |---|---|
-| ![控制台·短信](docs/screenshots/ui-console-sms.png) | ![控制台·工具](docs/screenshots/ui-console-tools.png) |
+| ![会话详情](docs/screenshots/ui-console-thread.png) | ![设备与呼叫记录](docs/screenshots/ui-console-status.png) |
 
 由三部分组成，均可自行部署，无第三方服务依赖：
 
