@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 560" font-family="-apple-system, PingFang SC, Segoe UI, sans-serif" role="img">
+  <title>控制台界面示意（手机）</title>
+  <desc>手机控制台：状态页与短信页，暗色素雅风格</desc>
+
+  <rect x="40" y="0" width="280" height="560" rx="24" fill="#161B21" stroke="#2C333A"/>
+  <rect x="392" y="0" width="280" height="560" rx="24" fill="#161B21" stroke="#2C333A"/>
+
+  <rect x="40" y="0" width="280" height="46" rx="24" fill="#161B21"/>
+  <circle cx="66" cy="26" r="4" fill="#4CAF7D"/>
+  <text x="80" y="30" font-size="13" font-weight="500" fill="#E8EDF2">DJOneRelay</text>
+
+  <text x="70" y="72" font-size="12" fill="#8A939C">状态</text>
+  <text x="118" y="72" font-size="12" fill="#5B636B">短信</text>
+  <text x="158" y="72" font-size="12" fill="#5B636B">通话</text>
+  <text x="196" y="72" font-size="12" fill="#5B636B">工具</text>
+  <rect x="62" y="80" width="34" height="2" rx="1" fill="#4F8EF7"/>
+
+  <rect x="54" y="96" width="252" height="220" rx="10" fill="#101418" stroke="#23282E"/>
+  <text x="68" y="118" font-size="11" fill="#8A939C">模块状态</text>
+  <text x="68" y="146" font-size="12" fill="#5B636B">信号</text>
+  <text x="292" y="146" text-anchor="end" font-size="12" font-weight="500" fill="#E8EDF2">23 / 31</text>
+  <text x="68" y="176" font-size="12" fill="#5B636B">网络</text>
+  <text x="292" y="176" text-anchor="end" font-size="12" font-weight="500" fill="#E8EDF2">LTE</text>
+  <text x="68" y="206" font-size="12" fill="#5B636B">运营商</text>
+  <text x="292" y="206" text-anchor="end" font-size="12" font-weight="500" fill="#E8EDF2">移动</text>
+  <text x="68" y="236" font-size="12" fill="#5B636B">本机号</text>
+  <text x="292" y="236" text-anchor="end" font-size="12" font-weight="500" fill="#E8EDF2">+86 138 …</text>
+  <rect x="68" y="258" width="90" height="30" rx="7" fill="none" stroke="#2C333A"/>
+  <text x="113" y="278" text-anchor="middle" font-size="11.5" fill="#AAB3BC">刷新状态</text>
+
+  <rect x="54" y="330" width="252" height="190" rx="10" fill="#101418" stroke="#23282E"/>
+  <text x="68" y="352" font-size="11" fill="#8A939C">AT 控制台</text>
+  <text x="68" y="378" font-size="11" fill="#9FE0FF" font-family="Menlo, monospace">&gt; AT+CSQ</text>
+  <text x="68" y="398" font-size="11" fill="#7A94AC" font-family="Menlo, monospace">+CSQ: 23,99</text>
+  <text x="68" y="418" font-size="11" fill="#9FE0FF" font-family="Menlo, monospace">&gt; AT+COPS?</text>
+  <text x="68" y="438" font-size="11" fill="#7A94AC" font-family="Menlo, monospace">+COPS: 0,0,"CMCC"</text>
+  <text x="68" y="464" font-size="11" fill="#8A939C">eSIM Profile</text>
+  <text x="68" y="486" font-size="11" fill="#E8EDF2">主卡-移动 · 已启用</text>
+  <text x="68" y="504" font-size="10.5" fill="#5B636B">备用-联通 · 启用 / 删除</text>
+
+  <rect x="392" y="0" width="280" height="46" rx="24" fill="#161B21"/>
+  <circle cx="418" cy="26" r="4" fill="#4CAF7D"/>
+  <text x="432" y="30" font-size="13" font-weight="500" fill="#E8EDF2">DJOneRelay</text>
+
+  <text x="422" y="72" font-size="12" fill="#5B636B">状态</text>
+  <text x="470" y="72" font-size="12" fill="#E8EDF2">短信</text>
+  <text x="510" y="72" font-size="12" fill="#5B636B">通话</text>
+  <text x="548" y="72" font-size="12" fill="#5B636B">工具</text>
+  <rect x="464" y="80" width="26" height="2" rx="1" fill="#4F8EF7"/>
+
+  <rect x="406" y="96" width="252" height="150" rx="10" fill="#101418" stroke="#23282E"/>
+  <text x="420" y="120" font-size="11" fill="#8A939C">+86 138 0013 8000 ●</text>
+  <text x="420" y="142" font-size="12" fill="#E8EDF2">您的验证码是 826415</text>
+  <text x="420" y="160" font-size="10.5" fill="#5B636B">26/11/30 09:00</text>
+  <text x="420" y="188" font-size="11" fill="#8A939C">10086</text>
+  <text x="420" y="210" font-size="12" fill="#E8EDF2">您本月流量剩余 3.2GB</text>
+  <text x="420" y="228" font-size="10.5" fill="#5B636B">26/11/30 08:12</text>
+
+  <rect x="406" y="258" width="252" height="56" rx="10" fill="#101418" stroke="#23282E"/>
+  <text x="420" y="280" font-size="10.5" fill="#5B636B">收件人 +86…</text>
+  <text x="420" y="300" font-size="11.5" fill="#B5BEC7">短信内容…</text>
+  <rect x="406" y="326" width="252" height="34" rx="8" fill="#2B62D9"/>
+  <text x="532" y="348" text-anchor="middle" font-size="12" font-weight="500" fill="#FFFFFF">发送</text>
+
+  <rect x="406" y="374" width="252" height="150" rx="10" fill="#101418" stroke="#23282E"/>
+  <text x="420" y="396" font-size="11" fill="#8A939C">通话</text>
+  <text x="420" y="420" font-size="12" fill="#B5BEC7">10086</text>
+  <rect x="420" y="434" width="80" height="30" rx="7" fill="#2B62D9"/>
+  <text x="460" y="454" text-anchor="middle" font-size="11.5" fill="#FFFFFF">拨号</text>
+  <text x="420" y="492" font-size="11.5" fill="#B8C2CB">通话中 · 10086</text>
+  <text x="420" y="510" font-size="10.5" fill="#5B636B">音频通道已连接</text>
+</svg>

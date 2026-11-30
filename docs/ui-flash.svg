@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 560" font-family="-apple-system, PingFang SC, Segoe UI, sans-serif" role="img">
+  <title>网页直刷界面示意（夜间版）</title>
+  <desc>一键刷机页：标题、开始按钮、四步进度与 Token 结果卡</desc>
+
+  <rect x="0" y="0" width="640" height="560" rx="14" fill="#14202E"/>
+  <rect x="0" y="0" width="640" height="44" rx="14" fill="#18293A"/>
+  <text x="24" y="28" font-size="13" fill="#9FB3C8">DJOneRelay 网页刷机</text>
+  <text x="616" y="28" text-anchor="end" font-size="12" fill="#5E7A94">GitHub ↗</text>
+
+  <text x="320" y="102" text-anchor="middle" font-size="22" font-weight="600" fill="#EAF2FA">插上 USB，一键刷入云端固件</text>
+  <text x="320" y="130" text-anchor="middle" font-size="13" fill="#7E93A9">浏览器自动完成：识别模块 · 注册 Token · 推送载荷 · 装开机自启</text>
+
+  <rect x="200" y="150" width="240" height="66" rx="12" fill="#2B62D9"/>
+  <text x="320" y="190" text-anchor="middle" font-size="16" font-weight="600" fill="#FFFFFF">开始刷机</text>
+
+  <rect x="130" y="242" width="380" height="180" rx="10" fill="#101B26" stroke="#24384C"/>
+  <text x="150" y="268" font-size="12.5" fill="#8FA6BA">✓ 连接模块</text>
+  <text x="150" y="292" font-size="12.5" fill="#8FA6BA">✓ 注册 Token</text>
+  <text x="150" y="316" font-size="12.5" fill="#E8F0F8">推送载荷 …</text>
+  <text x="150" y="340" font-size="12.5" fill="#57708A">安装开机自启</text>
+  <rect x="150" y="356" width="340" height="6" rx="3" fill="#0C1620"/>
+  <rect x="150" y="356" width="220" height="6" rx="3" fill="#2B62D9"/>
+  <text x="150" y="384" font-size="11.5" fill="#7E93A9">↑ djonrelay-device · 2,162,872 字节</text>
+  <text x="150" y="404" font-size="11.5" fill="#57708A">详细日志 ▸</text>
+
+  <rect x="130" y="438" width="380" height="96" rx="10" fill="#0F231A" stroke="#2E5C40"/>
+  <text x="150" y="466" font-size="13" fill="#58C98B">✓ 刷机完成</text>
+  <rect x="150" y="478" width="340" height="34" rx="6" fill="#0A1420" stroke="#24384C"/>
+  <text x="164" y="500" font-size="12" fill="#9FE0FF" font-family="Menlo, monospace">0acab6ed94d5c810171e…f5369</text>
+</svg>
