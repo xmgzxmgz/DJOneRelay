@@ -16,9 +16,9 @@
 |---|---|
 | ![网页一键刷机](docs/screenshots/ui-flash.png) | ![控制台·会话](docs/screenshots/ui-console-sms.png) |
 
-| 会话详情（验证码可点击复制） | 设备状态 + 呼叫记录 |
+| 会话详情（验证码可点击复制） | 通话页（拨号 + 呼叫记录） |
 |---|---|
-| ![会话详情](docs/screenshots/ui-console-thread.png) | ![设备与呼叫记录](docs/screenshots/ui-console-status.png) |
+| ![会话详情](docs/screenshots/ui-console-thread.png) | ![通话页·呼叫记录](docs/screenshots/ui-console-call.png) |
 
 由三部分组成，均可自行部署，无第三方服务依赖：
 
