@@ -3,112 +3,237 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DJOneRelay · 网页直刷</title>
+<title>DJOneRelay · 一键刷机</title>
 <style>
 :root { color-scheme: dark; }
 * { box-sizing: border-box; }
 body {
-  margin: 0; padding: 32px 16px;
-  background: #0f1720; color: #e6edf3;
-  font: 15px/1.75 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-  display: flex; justify-content: center;
+  margin: 0; padding: 0 20px 60px;
+  background: radial-gradient(1200px 500px at 50% -100px, #16324f 0%, #0d1420 60%) fixed, #0d1420;
+  color: #e8eef4;
+  font: 16px/1.75 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
-.wrap { width: 100%; max-width: 640px; }
-h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .5px; }
-.sub { color: #93a4b5; font-size: 13px; margin-bottom: 28px; }
-.card {
-  background: #16222e; border: 1px solid #24384a;
-  border-radius: 12px; padding: 20px 22px; margin-bottom: 18px;
+.wrap { max-width: 720px; margin: 0 auto; }
+
+/* ---- Hero ---- */
+.hero { text-align: center; padding: 64px 0 40px; }
+.hero .tag {
+  display: inline-block; padding: 3px 14px; border: 1px solid #2b4358;
+  border-radius: 99px; font-size: 12px; color: #6fa8d6; letter-spacing: 2px;
+  margin-bottom: 18px;
 }
-.card h2 { font-size: 15px; margin: 0 0 12px; color: #7cc7ff; }
-.card h2 .step { color: #5e7f9b; margin-right: 8px; }
-button {
-  background: #1d6fd4; color: #fff; border: 0; border-radius: 8px;
-  padding: 10px 22px; font-size: 15px; cursor: pointer;
+.hero h1 {
+  font-size: 40px; line-height: 1.25; margin: 0 0 14px; font-weight: 700;
+  background: linear-gradient(120deg, #eaf4ff 30%, #7cc7ff);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-button:disabled { background: #2a3b4c; color: #7a8ca0; cursor: not-allowed; }
-button.ghost { background: #24384a; }
-input {
-  width: 100%; background: #0f1720; color: #e6edf3;
-  border: 1px solid #24384a; border-radius: 8px;
-  padding: 9px 12px; font-size: 14px; margin-top: 6px;
+.hero h1 em { font-style: normal; }
+.hero .sub { color: #8fa5b8; font-size: 15px; max-width: 520px; margin: 0 auto 26px; }
+.chips { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.chip {
+  padding: 6px 16px; border-radius: 99px; font-size: 13px;
+  background: rgba(28,68,104,.35); border: 1px solid #2b4358; color: #b9d4ec;
 }
-input:focus { outline: 1px solid #1d6fd4; }
-label { font-size: 13px; color: #93a4b5; }
-.barWrap {
-  height: 8px; background: #0f1720; border-radius: 99px;
-  overflow: hidden; margin: 14px 0 6px;
+
+/* ---- 一键主卡 ---- */
+.launch {
+  background: linear-gradient(180deg, #182a3b, #14212e);
+  border: 1px solid #2b4358; border-radius: 20px;
+  padding: 34px 34px 28px; margin: 10px 0 30px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.35);
+  text-align: center;
 }
-#bar { height: 100%; width: 0; background: #2ea043; transition: width .3s; }
-#progressText { font-size: 13px; color: #93a4b5; }
+#btnOneClick {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 19px; font-weight: 600; color: #fff;
+  padding: 15px 44px; border: 0; border-radius: 14px; cursor: pointer;
+  background: linear-gradient(135deg, #2f7fe0, #1c5fc4);
+  box-shadow: 0 8px 24px rgba(47,127,224,.35);
+  transition: transform .15s, box-shadow .15s;
+}
+#btnOneClick:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(47,127,224,.5); }
+#btnOneClick:disabled { background: #2a3b4c; box-shadow: none; cursor: wait; }
+.launch .note { margin-top: 14px; font-size: 13px; color: #6d87a0; }
+.launch code { color: #9fc5e8; }
+
+/* ---- 进度区 ---- */
+#flow { display: none; text-align: left; margin-top: 26px; }
+.steps { display: flex; gap: 6px; margin-bottom: 14px; }
+.step {
+  flex: 1; text-align: center; font-size: 12px; color: #55708a;
+  padding: 8px 2px; border-radius: 8px; background: #101c27;
+}
+.step::before { content: attr(data-n); display: block; font-size: 15px; font-weight: 700; color: #3a5570; }
+.step.doing { color: #7cc7ff; background: #14283c; }
+.step.doing::before { color: #7cc7ff; }
+.step.done { color: #58c98b; background: #12281e; }
+.step.done::before { color: #58c98b; }
+.barWrap { height: 10px; background: #0b141d; border-radius: 99px; overflow: hidden; }
+#bar {
+  height: 100%; width: 0; border-radius: 99px;
+  background: linear-gradient(90deg, #2f7fe0, #58c98b);
+  transition: width .35s ease;
+}
+#phaseText { font-size: 13px; color: #93a9bd; margin-top: 8px; min-height: 22px; }
 #log {
-  background: #0b1219; border: 1px solid #1c2c3a; border-radius: 8px;
-  padding: 10px 12px; font: 12px/1.6 ui-monospace, Menlo, monospace;
-  color: #9fb3c8; max-height: 200px; overflow-y: auto; margin-top: 14px;
-  white-space: pre-wrap; word-break: break-all;
+  margin-top: 12px; background: #0a1118; border: 1px solid #1c2c3a; border-radius: 10px;
+  padding: 10px 14px; font: 12px/1.7 ui-monospace, Menlo, monospace; color: #7fa0bd;
+  max-height: 180px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+  display: none;
 }
-#resultCard { display: none; border-color: #2ea043; }
+#logToggle {
+  background: none; border: 0; color: #4d6a85; font-size: 12px; cursor: pointer;
+  margin-top: 8px; padding: 0;
+}
+#logToggle:hover { color: #7cc7ff; }
+
+/* ---- 序列号补填（内联） ---- */
+#serialAsk {
+  display: none; margin-top: 16px; padding: 14px 16px;
+  background: #1c2a1e; border: 1px solid #3a5c42; border-radius: 12px;
+  font-size: 13px; color: #b8d8bf; text-align: left;
+}
+#serialAsk input {
+  width: 100%; margin-top: 8px; background: #0d1420; color: #e8eef4;
+  border: 1px solid #2b4358; border-radius: 8px; padding: 9px 12px; font-size: 14px;
+}
+
+/* ---- 结果卡 ---- */
+#resultCard {
+  display: none; text-align: center;
+  background: linear-gradient(180deg, #14261c, #101d15);
+  border: 1px solid #2e5c40; border-radius: 20px;
+  padding: 30px 30px 26px; margin: 0 0 30px;
+}
+#resultCard .big { font-size: 22px; font-weight: 700; color: #58c98b; margin-bottom: 6px; }
+#resultCard .hint { font-size: 13px; color: #8fa5b8; margin-bottom: 16px; }
 #tokenOut {
-  font: 14px ui-monospace, Menlo, monospace; color: #7cc7ff;
-  background: #0b1219; border-radius: 8px; padding: 10px 12px;
-  word-break: break-all; margin: 10px 0;
+  font: 15px ui-monospace, Menlo, monospace; letter-spacing: 1px; color: #9fe0ff;
+  background: #0a1118; border: 1px solid #24425a; border-radius: 10px;
+  padding: 14px 16px; word-break: break-all; margin-bottom: 14px;
 }
-.tip { font-size: 12.5px; color: #93a4b5; }
-.tip b { color: #e6edf3; }
-.row { display: flex; gap: 10px; align-items: center; }
-.row input { flex: 1; margin-top: 0; }
+.btn-ghost {
+  background: #22384c; color: #cfe4f5; border: 0; border-radius: 10px;
+  padding: 9px 22px; font-size: 14px; cursor: pointer;
+}
+
+/* ---- 三步说明 ---- */
+.how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 34px; }
+.how .h-card {
+  background: rgba(22,34,46,.6); border: 1px solid #22384c; border-radius: 14px;
+  padding: 18px 16px;
+}
+.how .n { font-size: 13px; font-weight: 800; color: #3f5f7d; margin-bottom: 6px; }
+.how h3 { font-size: 15px; margin: 0 0 6px; }
+.how p { font-size: 12.5px; color: #8299ad; margin: 0; line-height: 1.6; }
+
+/* ---- 回查 / 高级 ---- */
+.extra { display: flex; gap: 14px; align-items: stretch; flex-wrap: wrap; }
+.mini {
+  flex: 1; min-width: 260px;
+  background: rgba(22,34,46,.6); border: 1px solid #22384c; border-radius: 14px;
+  padding: 16px 18px;
+}
+.mini h3 { font-size: 14px; margin: 0 0 8px; color: #7cc7ff; }
+.mini input {
+  width: 100%; background: #0d1420; color: #e8eef4; border: 1px solid #22384c;
+  border-radius: 8px; padding: 9px 12px; font-size: 14px; margin: 6px 0 10px;
+}
+.mini .tip { font-size: 12px; color: #6d87a0; }
+.mini code { color: #9fc5e8; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row input { flex: 1; margin: 0; }
+
+footer { text-align: center; font-size: 12px; color: #46586b; margin-top: 40px; }
+footer a { color: #6fa8d6; text-decoration: none; }
+
+@media (max-width: 560px) {
+  .hero h1 { font-size: 30px; }
+  .how { grid-template-columns: 1fr; }
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>DJOneRelay · 网页直刷</h1>
-  <div class="sub">插上 USB，点两下把云端隧道固件装进 4G 模块 —— 不用装 adb，不用敲命令。</div>
 
-  <div class="card">
-    <h2><span class="step">提示</span>刷机前</h2>
-    <div class="tip">
-      · 必须用 <b>Chrome / Edge</b> 打开本页（Safari 不支持浏览器直连 USB）<br>
-      · 如果电脑装过 adb，请先 <b>adb kill-server</b>（adb 会独占 USB，浏览器拿不到设备）<br>
-      · 刷机约 1~3 分钟，中途不要拔线、不要再运行 adb 命令
+  <div class="hero">
+    <div class="tag">DJONERELAY</div>
+    <h1>插上 USB，<em>一键刷入云端固件</em></h1>
+    <div class="sub">浏览器自动完成全部步骤：识别模块、注册 Token、推送载荷、装开机自启。全程约 2 分钟，中途别拔线。</div>
+    <div class="chips">
+      <span class="chip">☁ 云端中转</span>
+      <span class="chip">🔓 不用开端口</span>
+      <span class="chip">⚡ 约 2 分钟</span>
+      <span class="chip">♻ Token 随时可回查</span>
     </div>
   </div>
 
-  <div class="card">
-    <h2><span class="step">第 1 步</span>连接模块</h2>
-    <button id="btnConnect">连接设备</button>
-    <div id="deviceInfo" class="tip" style="margin-top:8px"></div>
-  </div>
+  <div class="launch">
+    <button id="btnOneClick">⚡ 一键刷机</button>
+    <div class="note">需要 Chrome / Edge · 已装 adb 请先执行 <code>adb kill-server</code> · 刷机中不要运行 adb</div>
 
-  <div class="card">
-    <h2><span class="step">第 2 步</span>设备号与 Token</h2>
-    <label>设备号（IMEI 或序列号，15 位左右；连接成功会自动带出）</label>
-    <input id="deviceId" placeholder="例如 861234050001234">
-    <label>服务端地址（留空使用模块默认）</label>
-    <input id="serverAddr" placeholder="cloud.example.com:19000">
-    <div class="row" style="margin-top:14px">
-      <button id="btnFlash">开始刷机</button>
+    <div id="serialAsk">
+      ⚠️ 未能自动读取设备号（IMEI/序列号），请手动填写后继续：
+      <input id="deviceId" placeholder="15 位 IMEI 或模块序列号">
+      <button id="btnSerialGo" class="btn-ghost" style="margin-top:10px">继续刷机</button>
     </div>
-    <div class="barWrap"><div id="bar"></div></div>
-    <div id="progressText">等待连接…</div>
-    <div id="log"></div>
+
+    <div id="flow">
+      <div class="steps">
+        <div class="step" id="st1" data-n="01">连接模块</div>
+        <div class="step" id="st2" data-n="02">注册 Token</div>
+        <div class="step" id="st3" data-n="03">推送载荷</div>
+        <div class="step" id="st4" data-n="04">安装自启</div>
+      </div>
+      <div class="barWrap"><div id="bar"></div></div>
+      <div id="phaseText">等待开始…</div>
+      <div id="log"></div>
+      <button id="logToggle">▸ 显示详细日志</button>
+    </div>
   </div>
 
-  <div class="card" id="resultCard">
-    <h2><span class="step">✅</span>刷机完成 · 这是这台设备的 Token</h2>
-    <div class="tip">打开手机客户端 → 设置 → Token，把下面这串贴进去。<b>重刷后旧 Token 作废，必须换新。</b></div>
+  <div id="resultCard">
+    <div class="big">✅ 刷机完成</div>
+    <div class="hint">这台设备的 Token —— 打开手机客户端 → 设置 → Token，粘贴即可。<br>重新刷机会使旧 Token 作废，记得更新客户端。</div>
     <div id="tokenOut"></div>
-    <button id="btnCopy" class="ghost">复制</button>
+    <button id="btnCopy" class="btn-ghost">复制 Token</button>
   </div>
 
-  <div class="card">
-    <h2><span class="step">🔑</span>Token 回查</h2>
-    <div class="tip">忘了 Token？输入设备号随时回来查。刷完联网约 1 分钟设备会上线。</div>
-    <div class="row">
-      <input id="queryId" placeholder="设备号（IMEI 或序列号）">
-      <button id="btnQuery" class="ghost">查询</button>
+  <div class="how">
+    <div class="h-card">
+      <div class="n">STEP 01</div>
+      <h3>插上 USB</h3>
+      <p>数据线连接模块与电脑，页面会自动识别（支持大疆一代 / EG25-G 系列）。</p>
     </div>
-    <div id="queryResult" class="tip" style="margin-top:8px"></div>
+    <div class="h-card">
+      <div class="n">STEP 02</div>
+      <h3>点「一键刷机」</h3>
+      <p>浏览器内置 ADB 引擎自动推送载荷、写入配置、安装开机自启，无需装任何工具。</p>
+    </div>
+    <div class="h-card">
+      <div class="n">STEP 03</div>
+      <h3>通电等上线</h3>
+      <p>模块插充电宝或车载 USB，约 1 分钟自动连上云端，Token 填进客户端即可用。</p>
+    </div>
   </div>
+
+  <div class="extra">
+    <div class="mini">
+      <h3>🔑 Token 回查</h3>
+      <div class="row">
+        <input id="queryId" placeholder="设备号（IMEI 或序列号）">
+        <button id="btnQuery" class="btn-ghost">查询</button>
+      </div>
+      <div class="tip" id="queryResult">忘了 Token 随时回来查；刷完联网约 1 分钟上线。</div>
+    </div>
+    <div class="mini">
+      <h3>⚙ 高级选项</h3>
+      <input id="serverAddr" placeholder="服务端地址（留空使用默认）">
+      <div class="tip">自建多线路时填写，例如 <code>gw.example.com:19000</code>。默认无需填写。</div>
+    </div>
+  </div>
+
+  <footer>DJOneRelay · 开源项目 · <a href="https://github.com/xmgzxmgz/DJOneRelay" target="_blank">GitHub</a></footer>
 </div>
 <script src="app.js"></script>
 </body>

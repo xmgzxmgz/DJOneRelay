@@ -228,15 +228,25 @@ class Adb {
     }
 }
 
-// ---------- 页面逻辑 ----------
+
+// ---------- 页面逻辑：一键刷机 ----------
 const $ = id => document.getElementById(id);
-const state = { adb: null, manifest: null };
+const state = { adb: null, manifest: null, deviceId: "" };
 
-function setProgress(pct, text) {
-    $("bar").style.width = pct + "%";
-    $("progressText").textContent = text;
+const STEPS = ["st1", "st2", "st3", "st4"];
+function stepTo(i, stateName) {
+    // i: 1..4；stateName: doing|done
+    for (let k = 1; k <= 4; k++) {
+        const el = $(STEPS[k - 1]);
+        el.classList.remove("doing", "done");
+        if (k < i || (k === i && stateName === "done")) el.classList.add("done");
+        else if (k === i) el.classList.add(stateName);
+    }
 }
-
+function progress(pct, text) {
+    $("bar").style.width = pct + "%";
+    $("phaseText").textContent = text;
+}
 function logLine(s) {
     const el = $("log");
     el.textContent += s + "\n";
@@ -245,35 +255,8 @@ function logLine(s) {
 
 async function loadManifest() {
     const r = await fetch("/payload/MANIFEST.json");
-    if (!r.ok) throw new Error("MANIFEST.json 加载失败（" + r.status + "）");
+    if (!r.ok) throw new Error("MANIFEST.json 加载失败（" + r.status + "），请确认服务端 payload 目录");
     state.manifest = await r.json();
-}
-
-async function connectDevice() {
-    try {
-        const usb = await navigator.usb.requestDevice({
-            filters: [{ vendorId: 0x2ca3 }, { vendorId: 0x18d1 }],
-        });
-        setProgress(5, "连接模块…");
-        const adb = new Adb(usb);
-        await adb.attach();
-        state.adb = adb;
-        $("deviceInfo").textContent = "已连接：" + (usb.productName || "4G 模块");
-        // 尝试自动读取序列号
-        let serial = "";
-        for (const prop of ["persist.usb.serialno", "ro.serialno", "sys.usb.serialno"]) {
-            try {
-                const out = (await adb.shell("getprop " + prop)).trim();
-                if (out) { serial = out; break; }
-            } catch (e) { /* 忽略，继续尝试 */ }
-        }
-        $("deviceId").value = serial;
-        setProgress(10, "已连接，等待刷机");
-        logLine("✅ ADB 握手完成");
-    } catch (e) {
-        logLine("❌ 连接失败：" + e.message);
-        setProgress(0, "连接失败");
-    }
 }
 
 async function sha256Hex(bytes) {
@@ -281,70 +264,112 @@ async function sha256Hex(bytes) {
     return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function doFlash() {
-    if (!state.adb) { logLine("❌ 请先连接模块"); return; }
-    const deviceId = $("deviceId").value.trim();
-    if (!deviceId) { logLine("❌ 请填写设备号（IMEI 或序列号）"); return; }
-    try {
-        $("btnFlash").disabled = true;
+async function readSerial(adb) {
+    for (const prop of ["persist.usb.serialno", "ro.serialno", "sys.usb.serialno"]) {
+        try {
+            const out = (await adb.shell("getprop " + prop)).trim();
+            if (out && /^[0-9A-Za-z:\-]{4,}$/.test(out)) return out;
+        } catch (e) { /* 继续尝试 */ }
+    }
+    return "";
+}
 
-        // 1. 向服务端预注册，拿 Token
-        setProgress(15, "申请 Token…");
+// 一键主流程
+async function oneClick() {
+    const btn = $("btnOneClick");
+    btn.disabled = true;
+    $("flow").style.display = "block";
+    $("resultCard").style.display = "none";
+    $("serialAsk").style.display = "none";
+    progress(0, "等待选择设备…");
+    try {
+        // ---- STEP 1：连接 + 读序列号 ----
+        stepTo(1, "doing");
+        progress(4, "请在浏览器弹窗中选择模块…");
+        const usb = await navigator.usb.requestDevice({
+            filters: [{ vendorId: 0x2ca3 }, { vendorId: 0x18d1 }],
+        });
+        const adb = new Adb(usb);
+        await adb.attach();
+        state.adb = adb;
+        logLine("✅ ADB 握手完成：" + (usb.productName || "4G 模块"));
+
+        let serial = await readSerial(adb);
+        if (!serial) {
+            // 序列号读不到：内联补填后继续
+            $("serialAsk").style.display = "block";
+            progress(8, "等待填写设备号…");
+            serial = await new Promise(resolve => {
+                $("btnSerialGo").onclick = () => resolve($("deviceId").value.trim());
+            });
+            $("serialAsk").style.display = "none";
+            if (!serial) throw new Error("未提供设备号");
+        }
+        state.deviceId = serial;
+        logLine("✅ 设备号：" + serial);
+        stepTo(1, "done");
+
+        // ---- STEP 2：注册 Token ----
+        stepTo(2, "doing");
+        progress(15, "注册设备、领取 Token…");
         const resp = await fetch("/api/token", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ deviceId }),
+            body: JSON.stringify({ deviceId: serial }),
         });
-        if (!resp.ok) throw new Error("Token 申请失败（" + resp.status + "）");
+        if (!resp.ok) throw new Error("Token 注册失败（" + resp.status + "）");
         const { token } = await resp.json();
-        logLine("✅ Token 已就绪（" + token.slice(0, 8) + "…）");
+        logLine("✅ Token：" + token.slice(0, 8) + "…");
+        stepTo(2, "done");
 
-        // 2. 建目录
-        setProgress(20, "建目录…");
-        await state.adb.shell(
+        // ---- STEP 3：推送载荷 ----
+        stepTo(3, "doing");
+        progress(20, "在模块上建目录…");
+        await adb.shell(
             "mkdir -p /data/djonrelay/bin /data/djonrelay/log /data/djonrelay/kernel /data/djonrelay/voice-runtime /data/djonrelay-setup/etc");
-
-        // 3. 下载 + 校验 + push 各文件
         const entries = Object.entries(state.manifest.files);
         let done = 0;
         for (const [rel, meta] of entries) {
-            setProgress(20 + Math.round((done / entries.length) * 60), "推送 " + rel + "…");
+            progress(20 + Math.round((done / entries.length) * 62), "推送 " + rel + " …");
             const r = await fetch("/payload/" + rel);
             if (!r.ok) throw new Error(rel + " 下载失败（" + r.status + "）");
             const bytes = new Uint8Array(await r.arrayBuffer());
             const hex = await sha256Hex(bytes);
             if (hex !== meta.sha256) throw new Error(rel + " sha256 校验不符");
-            // 目标路径：etc/ 与 install.sh 进暂存目录，其余直推最终路径
             const dest = rel.startsWith("etc/") || rel === "install.sh"
                 ? "/data/djonrelay-setup/" + rel
                 : "/data/djonrelay/" + rel;
-            const exec = rel === "djonrelay-device" || rel === "run.sh" || rel === "install.sh";
-            await state.adb.push(dest, bytes, exec ? 0o100755 : 0o100644);
-            logLine("  ↑ " + rel + " (" + bytes.length + " 字节)");
+            const exec = rel === "djonrelay-device" || rel === "djonrelay-agent" || rel === "run.sh" || rel === "install.sh";
+            await adb.push(dest, bytes, exec ? 0o100755 : 0o100644);
+            logLine("  ↑ " + rel + " · " + bytes.length + " 字节");
             done++;
         }
-
-        // 4. 写 token / server / ports
-        setProgress(85, "写配置…");
-        await state.adb.push("/data/djonrelay/token", enc.encode(token), 0o100600);
+        // 写 token / server 配置
+        progress(84, "写入 Token 与配置…");
+        await adb.push("/data/djonrelay/token", enc.encode(token), 0o100600);
         const server = $("serverAddr").value.trim();
-        if (server) await state.adb.push("/data/djonrelay/server", enc.encode(server), 0o100644);
+        if (server) await adb.push("/data/djonrelay/server", enc.encode(server), 0o100644);
+        stepTo(3, "done");
 
-        // 5. 运行 install.sh（装自启 + 清理暂存）
-        setProgress(90, "安装…");
-        const out = await state.adb.shell("sh /data/djonrelay-setup/install.sh /data/djonrelay-setup");
-        logLine(out.trim() || "（无输出）");
+        // ---- STEP 4：安装自启 ----
+        stepTo(4, "doing");
+        progress(90, "安装开机自启并清理…");
+        const out = await adb.shell("sh /data/djonrelay-setup/install.sh /data/djonrelay-setup");
+        logLine(out.trim() || "install.sh 执行完成");
+        stepTo(4, "done");
 
-        setProgress(100, "✅ 刷机完成");
+        // ---- 完成 ----
+        progress(100, "✅ 全部完成，模块通电即上线");
         $("tokenOut").textContent = token;
         $("resultCard").style.display = "block";
-        logLine("✅ 刷机完成。重启模块后自动连云；把 Token 填进手机客户端。");
-        try { fetch("/api/flash/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deviceId }) }); } catch (e) { }
+        $("resultCard").scrollIntoView({ behavior: "smooth", block: "center" });
+        try { fetch("/api/flash/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deviceId: serial }) }); } catch (e) { }
     } catch (e) {
-        logLine("❌ 刷机失败：" + e.message);
-        setProgress(0, "刷机失败");
+        logLine("❌ " + e.message);
+        progress(0, "❌ " + e.message);
     } finally {
-        $("btnFlash").disabled = false;
+        btn.disabled = false;
+        btn.textContent = "⚡ 一键刷机";
     }
 }
 
@@ -363,13 +388,18 @@ async function queryToken() {
 
 window.addEventListener("DOMContentLoaded", () => {
     loadManifest().catch(e => logLine("⚠ " + e.message));
-    $("btnConnect").addEventListener("click", connectDevice);
-    $("btnFlash").addEventListener("click", doFlash);
+    $("btnOneClick").addEventListener("click", oneClick);
     $("btnQuery").addEventListener("click", queryToken);
     $("btnCopy").addEventListener("click", () => {
         navigator.clipboard.writeText($("tokenOut").textContent).then(() => {
-            $("btnCopy").textContent = "已复制";
-            setTimeout(() => ($("btnCopy").textContent = "复制"), 1500);
+            $("btnCopy").textContent = "已复制 ✓";
+            setTimeout(() => ($("btnCopy").textContent = "复制 Token"), 1500);
         });
+    });
+    $("logToggle").addEventListener("click", () => {
+        const el = $("log");
+        const show = el.style.display !== "block";
+        el.style.display = show ? "block" : "none";
+        $("logToggle").textContent = show ? "▾ 收起详细日志" : "▸ 显示详细日志";
     });
 });
