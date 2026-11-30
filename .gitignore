@@ -1,0 +1,18 @@
+# 二进制与产物
+serverd
+simrelay-device
+payload/simrelay-device
+payload/MANIFEST.json
+
+# 运行数据
+tokens.json
+*.log
+data/
+
+# Go
+*.test
+*.out
+
+# 编辑器
+.DS_Store
+*.swp

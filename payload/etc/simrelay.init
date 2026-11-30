@@ -1,0 +1,40 @@
+#!/bin/sh
+# ============================================================================
+# SIMRelay 开机自启（模块侧，sysvinit 风格）
+#
+# 模块插充电宝/车载 USB 时只有 4G 网络，运营商分配 CGNAT 地址（10.x），
+# 外部无法主动连入。simrelay-device 主动外连云端中转，把本机业务端口
+# 接出去，手机客户端即可经云端访问。
+#
+# 关键点：必须 setsid —— 从 adb shell / 串口手工执行时，不加 setsid 的话
+# 会话一断进程就被 SIGHUP 带走（实战踩过的坑）。
+# ============================================================================
+DAEMON=/data/simrelay/run.sh
+LOCK=/data/simrelay/.device.pid
+
+[ -x /data/simrelay/simrelay-device ] || exit 0
+[ -f "$DAEMON" ] || exit 0
+
+case "$1" in
+    stop)
+        if [ -f "$LOCK" ]; then
+            old=$(cat "$LOCK" 2>/dev/null)
+            [ -n "$old" ] && kill "$old" 2>/dev/null
+            rm -f "$LOCK"
+        fi
+        exit 0
+        ;;
+esac
+
+# 单实例：守护循环已在跑就直接返回
+if [ -f "$LOCK" ]; then
+    old=$(cat "$LOCK" 2>/dev/null)
+    if [ -n "$old" ] && kill -0 "$old" 2>/dev/null; then
+        exit 0
+    fi
+fi
+
+setsid /bin/sh "$DAEMON" </dev/null >/dev/null 2>&1 &
+echo $! >"$LOCK"
+
+exit 0

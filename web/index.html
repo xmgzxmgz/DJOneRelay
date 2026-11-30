@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIMRelay · 网页直刷</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 32px 16px;
+  background: #0f1720; color: #e6edf3;
+  font: 15px/1.75 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  display: flex; justify-content: center;
+}
+.wrap { width: 100%; max-width: 640px; }
+h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .5px; }
+.sub { color: #93a4b5; font-size: 13px; margin-bottom: 28px; }
+.card {
+  background: #16222e; border: 1px solid #24384a;
+  border-radius: 12px; padding: 20px 22px; margin-bottom: 18px;
+}
+.card h2 { font-size: 15px; margin: 0 0 12px; color: #7cc7ff; }
+.card h2 .step { color: #5e7f9b; margin-right: 8px; }
+button {
+  background: #1d6fd4; color: #fff; border: 0; border-radius: 8px;
+  padding: 10px 22px; font-size: 15px; cursor: pointer;
+}
+button:disabled { background: #2a3b4c; color: #7a8ca0; cursor: not-allowed; }
+button.ghost { background: #24384a; }
+input {
+  width: 100%; background: #0f1720; color: #e6edf3;
+  border: 1px solid #24384a; border-radius: 8px;
+  padding: 9px 12px; font-size: 14px; margin-top: 6px;
+}
+input:focus { outline: 1px solid #1d6fd4; }
+label { font-size: 13px; color: #93a4b5; }
+.barWrap {
+  height: 8px; background: #0f1720; border-radius: 99px;
+  overflow: hidden; margin: 14px 0 6px;
+}
+#bar { height: 100%; width: 0; background: #2ea043; transition: width .3s; }
+#progressText { font-size: 13px; color: #93a4b5; }
+#log {
+  background: #0b1219; border: 1px solid #1c2c3a; border-radius: 8px;
+  padding: 10px 12px; font: 12px/1.6 ui-monospace, Menlo, monospace;
+  color: #9fb3c8; max-height: 200px; overflow-y: auto; margin-top: 14px;
+  white-space: pre-wrap; word-break: break-all;
+}
+#resultCard { display: none; border-color: #2ea043; }
+#tokenOut {
+  font: 14px ui-monospace, Menlo, monospace; color: #7cc7ff;
+  background: #0b1219; border-radius: 8px; padding: 10px 12px;
+  word-break: break-all; margin: 10px 0;
+}
+.tip { font-size: 12.5px; color: #93a4b5; }
+.tip b { color: #e6edf3; }
+.row { display: flex; gap: 10px; align-items: center; }
+.row input { flex: 1; margin-top: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SIMRelay · 网页直刷</h1>
+  <div class="sub">插上 USB，点两下把云端隧道固件装进 4G 模块 —— 不用装 adb，不用敲命令。</div>
+
+  <div class="card">
+    <h2><span class="step">提示</span>刷机前</h2>
+    <div class="tip">
+      · 必须用 <b>Chrome / Edge</b> 打开本页（Safari 不支持浏览器直连 USB）<br>
+      · 如果电脑装过 adb，请先 <b>adb kill-server</b>（adb 会独占 USB，浏览器拿不到设备）<br>
+      · 刷机约 1~3 分钟，中途不要拔线、不要再运行 adb 命令
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">第 1 步</span>连接模块</h2>
+    <button id="btnConnect">连接设备</button>
+    <div id="deviceInfo" class="tip" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">第 2 步</span>设备号与 Token</h2>
+    <label>设备号（IMEI 或序列号，15 位左右；连接成功会自动带出）</label>
+    <input id="deviceId" placeholder="例如 861234050001234">
+    <label>服务端地址（留空使用模块默认）</label>
+    <input id="serverAddr" placeholder="cloud.example.com:19000">
+    <div class="row" style="margin-top:14px">
+      <button id="btnFlash">开始刷机</button>
+    </div>
+    <div class="barWrap"><div id="bar"></div></div>
+    <div id="progressText">等待连接…</div>
+    <div id="log"></div>
+  </div>
+
+  <div class="card" id="resultCard">
+    <h2><span class="step">✅</span>刷机完成 · 这是这台设备的 Token</h2>
+    <div class="tip">打开手机客户端 → 设置 → Token，把下面这串贴进去。<b>重刷后旧 Token 作废，必须换新。</b></div>
+    <div id="tokenOut"></div>
+    <button id="btnCopy" class="ghost">复制</button>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">🔑</span>Token 回查</h2>
+    <div class="tip">忘了 Token？输入设备号随时回来查。刷完联网约 1 分钟设备会上线。</div>
+    <div class="row">
+      <input id="queryId" placeholder="设备号（IMEI 或序列号）">
+      <button id="btnQuery" class="ghost">查询</button>
+    </div>
+    <div id="queryResult" class="tip" style="margin-top:8px"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
