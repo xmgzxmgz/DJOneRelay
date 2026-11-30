@@ -7,7 +7,7 @@
 // 配置（均为纯文本文件，一行内容）：
 //   $DJONRELAY_HOME/server   服务端地址 host:port
 //   $DJONRELAY_HOME/token    本机 Token
-//   $DJONRELAY_HOME/ports    要暴露的本地端口，逗号分隔（默认 7575,7580）
+//   $DJONRELAY_HOME/ports    要暴露的本地端口，逗号分隔（默认 7575,7580,7590，7590=SOCKS5 蜂窝代理）
 package main
 
 import (
@@ -116,7 +116,7 @@ func main() {
 	token := readTrim(base + "/token")
 	ports := readTrim(base + "/ports")
 	if ports == "" {
-		ports = "7575,7580"
+		ports = "7575,7580,7590"
 	}
 
 	for {

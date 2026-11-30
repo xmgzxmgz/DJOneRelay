@@ -46,7 +46,9 @@ function connect() {
         refreshStatus();
         loadThreads();
         loadCallLog();
+        loadRecs();
         send({ op: "forward.get" });
+        send({ op: "proxy.info" });
     };
     ws.onclose = () => {
         state.connected = false;
@@ -127,6 +129,31 @@ function handle(m) {
             break;
         case "forward.saved":
             toast(m.ok ? "转发配置已保存到模组" : "保存失败：" + m.err);
+            break;
+        case "ussd.out":
+            $("ussdOut").textContent = "响应：" + (m.text || "（空）");
+            break;
+        case "contact.list":
+            renderContacts(m.items || []);
+            break;
+        case "contact.saved":
+            toast(m.msg || "已保存");
+            loadContacts();
+            break;
+        case "rec.list":
+            renderRecs(m.items || []);
+            break;
+        case "rec.data":
+            playRecording(m);
+            break;
+        case "rec.deleted":
+            toast("已删除录音");
+            loadRecs();
+            break;
+        case "proxy.info":
+            $("proxyInfo").textContent =
+                "状态：" + (m.on ? "运行中" : "未开启") + " · 端口 " + m.port +
+                " · 当前连接 " + m.conns + " 条";
             break;
         case "error":
             toast("错误：" + m.what);
@@ -242,6 +269,8 @@ function setCallState(st, number) {
     $("callState").textContent = (names[st] || st) + (number ? " · " + number : "");
     $("btnHangup").classList.toggle("hidden", st === "ended" || st === "");
     $("btnAnswer").classList.toggle("hidden", st !== "incoming");
+    const kp = $("dtmfPad");
+    if (kp) kp.classList.toggle("hidden", st !== "active");
     if (st === "active" && state.voice) startAudio();
     if (st === "ended") { stopAudio(); setTimeout(loadCallLog, 600); }
 }
@@ -316,10 +345,95 @@ function renderSim(m) {
     }
 }
 
-// ---------- 设置页 ----------
-function saveForward() {
-    send({ op: "forward.set", url: $("fwdUrl").value.trim() });
+// ---------- 录音 ----------
+function loadRecs() { send({ op: "rec.list" }); }
+let playing = null;
+
+function renderRecs(items) {
+    const box = $("recList");
+    box.innerHTML = "";
+    if (!items.length) {
+        box.innerHTML = '<div class="hint">暂无录音（通话中自动录制上下行）</div>';
+        return;
+    }
+    for (const it of items) {
+        const div = document.createElement("div");
+        div.className = "recrow";
+        div.innerHTML =
+            '<div class="mid"><div class="nm">' + esc(it.name) + '</div>' +
+            '<div class="tm">' + esc(it.time || "") + " · 约 " + fmtDur(it.dur) + " · " + Math.round(it.size / 1024) + "KB</div></div>" +
+            '<button class="ghost" data-play="' + esc(it.name) + '">▶ 播放</button>' +
+            '<button class="ghost" data-del="' + esc(it.name) + '">删</button>';
+        box.appendChild(div);
+    }
+    box.querySelectorAll("[data-play]").forEach(b => b.onclick = () => { send({ op: "rec.data", name: b.dataset.play }); toast("加载中…"); });
+    box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (confirm("删除该录音？")) send({ op: "rec.del", name: b.dataset.del }); });
 }
+
+function playRecording(m) {
+    try {
+        stopPlaying();
+        const bin = atob(m.b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
+        audioCtx.decodeAudioData(bytes.buffer).then(buf => {
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            src.connect(audioCtx.destination);
+            src.start();
+            toast("播放录音");
+            playing = src;
+        }).catch(e => toast("解码失败：" + e.message));
+    } catch (e) { toast("播放失败：" + e.message); }
+}
+function stopPlaying() { if (playing) { try { playing.stop(); } catch (e) { } playing = null; } }
+
+// ---------- USSD ----------
+function sendUssd() {
+    const c = $("ussdCode").value.trim();
+    if (!c) return;
+    $("ussdOut").textContent = "查询中…";
+    send({ op: "ussd.send", code: c });
+}
+
+// ---------- 联系人 ----------
+function loadContacts() { send({ op: "contact.list" }); }
+function renderContacts(items) {
+    const box = $("contactList");
+    box.innerHTML = "";
+    if (!items.length) { box.innerHTML = '<div class="hint">SIM 卡暂无联系人</div>'; return; }
+    for (const it of items) {
+        const div = document.createElement("div");
+        div.className = "thread";
+        div.innerHTML =
+            '<div class="mid"><div class="name"><span>' + esc(it.name || "?") + '</span>' +
+            '<span class="n">' + esc(it.number || "") + '</span></div></div>' +
+            '<button class="ghost" data-del="' + esc(it.index || 0) + '">删</button>';
+        div.onclick = (e) => {
+            if (e.target.dataset.del !== undefined && e.target.tagName === "BUTTON") return;
+            $("callNum").value = it.number || "";
+        };
+        box.querySelectorAll("[data-del]").forEach(b => b.onclick = (e) => {
+            e.stopPropagation();
+            if (confirm("删除联系人？")) send({ op: "contact.del", index: parseInt(b.dataset.del) });
+        });
+        box.appendChild(div);
+    }
+}
+
+// ---------- 代理 ----------
+function refreshProxy() { send({ op: "proxy.info" }); }
+
+// ---------- 设置页：渠道选择 ----------
+function fwdBuildUrl() {
+    const ch = $("fwdCh").value;
+    const v = $("fwdUrl").value.trim();
+    if (!v) return "";
+    if (ch === "tg") return "https://api.telegram.org/" + v;         // bot<token>/sendMessage?chat_id=xxx 由用户填进 v
+    return v;
+}
+function saveForward() { send({ op: "forward.set", url: fwdBuildUrl() }); }
 function clearForward() {
     $("fwdUrl").value = "";
     send({ op: "forward.set", url: "" });
@@ -392,6 +506,19 @@ window.addEventListener("DOMContentLoaded", () => {
     };
     $("btnFwdSave").onclick = saveForward;
     $("btnFwdClear").onclick = clearForward;
+    $("btnRecList").onclick = loadRecs;
+    $("btnUssd").onclick = sendUssd;
+    $("ussdCode").addEventListener("keydown", e => { if (e.key === "Enter") sendUssd(); });
+    $("btnContacts").onclick = loadContacts;
+    $("btnCtAdd").onclick = () => {
+        const n = $("ctName").value.trim(), num = $("ctNum").value.trim();
+        if (!n || !num) { toast("填姓名与号码"); return; }
+        send({ op: "contact.add", name: n, number: num });
+    };
+    $("btnProxy").onclick = refreshProxy;
+    document.querySelectorAll(".keypad button").forEach(b => {
+        b.onclick = () => send({ op: "call.dtmf", digit: b.dataset.k });
+    });
     $("btnSwitch").onclick = () => {
         const base = $("server2").value.trim();
         const tok = $("token2").value.trim();

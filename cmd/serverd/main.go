@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"djonrelay/internal/ws"
 )
@@ -85,9 +86,10 @@ func (s *TokenStore) deviceByToken(token string) (string, bool) {
 // ---------------------------------------------------------------------------
 
 type Session struct {
-	id     uint64
-	port   int
-	client clientConn
+	id       uint64
+	port     int
+	client   clientConn
+	socksEat int // SOCKS 透传：吞掉模块侧回显的握手应答字节数（2+2）
 }
 
 // clientConn —— 客户端侧连接的最小接口（裸 TCP 或 WS 适配器都能满足）
@@ -263,10 +265,21 @@ func (d *Device) serve(deviceID string) {
 				_ = d.writeClose(id)
 				continue
 			}
-			if _, err := s.client.Write(buf); err != nil {
-				log.Printf("[device %s] 会话 %d 客户端写入失败: %v", deviceID, id, err)
-				_ = d.writeClose(id)
-				d.dropSession(id)
+			if s.socksEat > 0 {
+				eat := n
+				if eat > s.socksEat {
+					eat = s.socksEat
+				}
+				s.socksEat -= eat
+				buf = buf[eat:]
+				n -= eat
+			}
+			if n > 0 {
+				if _, err := s.client.Write(buf); err != nil {
+					log.Printf("[device %s] 会话 %d 客户端写入失败: %v", deviceID, id, err)
+					_ = d.writeClose(id)
+					d.dropSession(id)
+				}
 			}
 		case "CLOSE":
 			if len(f) != 2 {
@@ -294,18 +307,99 @@ func (hub *Hub) handleClientConn(port int, c net.Conn) {
 	// dropSession（pump 退出 / serve 收到 CLOSE / 模块掉线 closeAll）管理，
 	// 不能在这里 defer c.Close()，否则会话刚建立就被关闭。
 	br := bufio.NewReader(c)
-	line, err := readLine(br)
-	if err != nil {
+	// 嗅探首字节：'C' = 传统 CLIENT 行认证；0x05 = SOCKS5（user/pass 携带 token）
+	first := make([]byte, 1)
+	c.SetReadDeadline(time.Now().Add(30 * time.Second))
+	if _, err := io.ReadFull(br, first); err != nil {
 		_ = c.Close()
 		return
 	}
-	f := strings.Fields(line)
-	if len(f) != 2 || f[0] != "CLIENT" {
-		fmt.Fprint(c, "ERR usage: CLIENT <token>\n")
-		_ = c.Close()
-		return
+	c.SetReadDeadline(time.Time{})
+
+	var token string
+	var consumed []byte
+
+	if first[0] == 0x05 {
+		// ---- SOCKS5 透传模式：从 user/pass 里验 token，其余字节原样转发 ----
+		nm := make([]byte, 1)
+		if _, err := io.ReadFull(br, nm); err != nil {
+			_ = c.Close()
+			return
+		}
+		methods := make([]byte, nm[0])
+		if _, err := io.ReadFull(br, methods); err != nil {
+			_ = c.Close()
+			return
+		}
+		if !bytes.Contains(methods, []byte{2}) {
+			_ = c.Close() // 不支持用户名认证，无法携带 token
+			return
+		}
+		// 服务端直接应答方法选择，让客户端把 user/pass 发过来
+		if _, err := c.Write([]byte{5, 2}); err != nil {
+			_ = c.Close()
+			return
+		}
+		ver := make([]byte, 1)
+		ulen := make([]byte, 1)
+		if _, err := io.ReadFull(br, ver); err != nil {
+			_ = c.Close()
+			return
+		}
+		if _, err := io.ReadFull(br, ulen); err != nil {
+			_ = c.Close()
+			return
+		}
+		user := make([]byte, ulen[0])
+		if _, err := io.ReadFull(br, user); err != nil {
+			_ = c.Close()
+			return
+		}
+		plen := make([]byte, 1)
+		if _, err := io.ReadFull(br, plen); err != nil {
+			_ = c.Close()
+			return
+		}
+		pass := make([]byte, plen[0])
+		if _, err := io.ReadFull(br, pass); err != nil {
+			_ = c.Close()
+			return
+		}
+		token = string(user)
+		if hub.byToken(token) == nil {
+			c.Write([]byte{1, 1}) // 认证失败
+			_ = c.Close()
+			return
+		}
+		if _, err := c.Write([]byte{1, 0}); err != nil {
+			_ = c.Close()
+			return
+		}
+		// 问候 + 认证字节都回放给模块（agent 会再验一次同值 token，
+		// 其 05 02 / 01 00 应答由 socksEat 吞掉，不重复发给客户端）
+		consumed = append(consumed, first[0], nm[0])
+		consumed = append(consumed, methods...)
+		consumed = append(consumed, ver[0], ulen[0])
+		consumed = append(consumed, user...)
+		consumed = append(consumed, plen[0])
+		consumed = append(consumed, pass...)
+	} else {
+		rest, err := readLine(br)
+		if err != nil {
+			_ = c.Close()
+			return
+		}
+		line := string(first) + rest
+		f := strings.Fields(line)
+		if len(f) != 2 || f[0] != "CLIENT" {
+			fmt.Fprint(c, "ERR usage: CLIENT <token>\n")
+			_ = c.Close()
+			return
+		}
+		token = f[1]
 	}
-	d := hub.byToken(f[1])
+
+	d := hub.byToken(token)
 	if d == nil {
 		fmt.Fprint(c, "ERR device offline\n")
 		_ = c.Close()
@@ -319,11 +413,22 @@ func (hub *Hub) handleClientConn(port int, c net.Conn) {
 	d.smu.Unlock()
 
 	if err := d.writeLine(fmt.Sprintf("OPEN %d %d\n", s.id, port)); err != nil {
+		fmt.Fprint(c, "ERR device offline\n")
 		d.dropSession(s.id)
 		return
 	}
-	log.Printf("[client port=%d] 会话 %d -> 模块 %s", port, s.id, f[1])
-	fmt.Fprint(c, "OK\n")
+	log.Printf("[client port=%d] 会话 %d -> 模块 %s", port, s.id, token)
+
+	// SOCKS5 模式：不回 OK 行（握手字节由 agent 应答）；CLIENT 行模式必须回 OK
+	if len(consumed) > 0 {
+		s.socksEat = 4
+		if err := d.writeData(s.id, consumed); err != nil {
+			d.dropSession(s.id)
+			return
+		}
+	} else {
+		fmt.Fprint(c, "OK\n")
+	}
 
 	// 客户端 -> 模块（继续用 br，避免 bufio 缓冲区丢数据）
 	go func() {
@@ -500,7 +605,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 func main() {
 	listen := flag.String("listen", ":19000", "模块反向隧道监听地址")
-	portsFlag := flag.String("ports", "7575,7580", "对外业务端口（逗号分隔，对应模块本地端口）")
+	portsFlag := flag.String("ports", "7575,7580,7590", "对外业务端口（逗号分隔，对应模块本地端口）")
 	httpAddr := flag.String("http", ":8443", "API/网页监听地址")
 	certFile := flag.String("cert", "", "TLS 证书（可选，启用 HTTPS）")
 	keyFile := flag.String("key", "", "TLS 私钥")

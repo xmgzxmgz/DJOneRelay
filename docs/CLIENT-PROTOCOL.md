@@ -41,7 +41,11 @@
 {"op":"contact.list"}                       // SIM 电话本（AT+CPBR）
 {"op":"call.log"}                           // 呼叫记录（模组侧持久化，200 条滚动）
 {"op":"device.net"}                         // 数据 IP + 蜂窝小区信息
-{"op":"forward.get"} / {"op":"forward.set","url":"https://api.day.app/KEY"}  // 短信转发配置（Bark 或 webhook）
+{"op":"forward.get"} / {"op":"forward.set","url":"https://api.day.app/KEY"}  // 短信转发配置（多通道）
+{"op":"ussd.send","code":"*100#"}           // USSD（响应经 ussd.out）
+{"op":"contact.add","name":"...","number":"..."} / {"op":"contact.del","index":3}  // SIM 电话本写/删
+{"op":"rec.list"} / {"op":"rec.data","name":"..."} / {"op":"rec.del","name":"..."} // 通话录音（WAV）
+{"op":"proxy.info"}                         // SOCKS5 蜂窝代理状态
 ```
 
 ### 2.2 模块 → 客户端（响应与事件）
@@ -70,7 +74,19 @@
 {"ev":"call.log","items":[{"number":"+86...","direction":"out|in","start":"...","duration":42}]}
 {"ev":"device.net","ip":"+CGPADDR: 1,\"10.0.0.1\"","cell":"+QENG: ..."}
 {"ev":"forward.cfg","url":"..."} / {"ev":"forward.saved","ok":true}
+{"ev":"ussd.out","code":"*100#","text":"余额：..."}
+{"ev":"contact.saved","ok":true,"msg":"..."}
+{"ev":"rec.list","items":[{"name":"...","size":19288,"dur":1,"time":"..."}]}
+{"ev":"rec.data","name":"..._down.wav","b64":"..."}   // WAV，base64
+{"ev":"proxy.info","on":true,"port":7590,"conns":0}
 ```
+
+## 8. SOCKS5 蜂窝代理（7590）
+
+把模组的蜂窝出口暴露为标准 SOCKS5：客户端连云端 7590，**用户名填 Token**
+（密码任意），云端校验后透传给模组侧代理。也兼容脚本模式：先发一行
+`CLIENT <token>` 再走标准 SOCKS5 握手。无认证客户端无法使用（无法携带
+Token，设计上拒绝）。
 
 `call.state` 状态机：`incoming`（来电）→ `active`（`call.answer`）→ `ended`；
 呼出 `dialing` → `ringing`（对端振铃）→ `active`/`ended`。

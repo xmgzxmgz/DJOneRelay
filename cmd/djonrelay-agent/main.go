@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
-	"io"
 	"log"
 	"net"
 	nethttp "net/http"
@@ -18,6 +17,9 @@ import (
 	"sync"
 	"time"
 )
+
+// modem 全局实例（fake 或真机 AT）
+var modem Modem
 
 func envOr(k, def string) string {
 	if v := os.Getenv(k); v != "" {
@@ -46,10 +48,10 @@ func main() {
 	atBaud := flag.Int("baud", 115200, "AT 串口波特率")
 	ctrl := flag.String("ctrl", "127.0.0.1:7575", "控制面监听")
 	audio := flag.String("audio", "127.0.0.1:7580", "语音 PCM 监听")
+	socks := flag.String("socks", "", "SOCKS5 蜂窝代理监听（空则关闭）")
 	pcmDev := flag.String("pcm", "", "PCM 设备（如 /dev/pcm_bridge，空则无音频转发）")
 	flag.Parse()
 
-	var modem Modem
 	if *atDev == "" {
 		*atDev = envOr("DJONRELAY_HOME", "/data/djonrelay") + "/agent.at"
 	}
@@ -75,6 +77,13 @@ func main() {
 	go serveCtrl(*ctrl, modem)
 	if *pcmDev != "" || modem.Voice() {
 		go serveAudio(*audio, *pcmDev)
+	}
+	if *socks != "" {
+		if _, p, err := net.SplitHostPort(*socks); err == nil {
+			socksPort, _ = strconv.Atoi(p)
+			socksOn = true
+		}
+		go serveSocks(*socks)
 	}
 	select {} // 常驻
 }
@@ -177,7 +186,7 @@ func handleCtrl(modem Modem, c net.Conn) {
 				switch ev.Kind {
 				case "sms":
 					ctx.w.send(map[string]any{"ev": "sms.recv", "from": ev.From, "text": ev.Text, "time": ev.Time})
-					forwardSMS(ev.From, ev.Text)
+					forwardSMSMulti(ev.From, ev.Text)
 				case "call":
 					ctx.w.send(map[string]any{"ev": "call.state", "state": ev.State, "number": ev.Number})
 					switch ev.State {
@@ -187,7 +196,10 @@ func handleCtrl(modem Modem, c net.Conn) {
 					case "incoming":
 						curCall.number, curCall.dir = ev.Number, "in"
 						curCall.start = time.Now()
+					case "active":
+						gRec.Start(curCall.number)
 					case "ended":
+						gRec.Stop()
 						if curCall.number != "" {
 							dur := int(time.Since(curCall.start).Seconds())
 							if dur < 0 || dur > 86400 {
@@ -382,8 +394,9 @@ func handleCtrl(modem Modem, c net.Conn) {
 					body := strings.TrimPrefix(line, "+CPBR:")
 					f := splitQuotedCSV(body)
 					if len(f) >= 4 {
+						idx, _ := strconv.Atoi(strings.TrimSpace(f[0]))
 						contacts = append(contacts, map[string]any{
-							"name": decodeUCS2IfHex(f[3]), "number": f[1],
+							"index": idx, "name": decodeUCS2IfHex(f[3]), "number": f[1],
 						})
 					}
 				}
@@ -395,6 +408,40 @@ func handleCtrl(modem Modem, c net.Conn) {
 			ip, _ := modem.Cmd("AT+CGPADDR", 3*time.Second)
 			cell, _ := modem.Cmd(`AT+QENG="servingcell"`, 4*time.Second)
 			ctx.w.send(map[string]any{"ev": "device.net", "ip": lastLine(ip), "cell": lastLine(cell)})
+		case "ussd.send":
+			code, _ := req["code"].(string)
+			ctx.w.send(ussdSendOp(code))
+		case "contact.add":
+			name, _ := req["name"].(string)
+			number, _ := req["number"].(string)
+			if name == "" || number == "" {
+				ctx.w.send(map[string]any{"ev": "error", "what": "缺 name/number"})
+				continue
+			}
+			msg, err := contactAdd(name, number)
+			if err != nil {
+				ctx.w.send(map[string]any{"ev": "error", "what": err.Error()})
+			} else {
+				ctx.w.send(map[string]any{"ev": "contact.saved", "ok": true, "msg": msg})
+			}
+		case "contact.del":
+			idx := intOf(req["index"])
+			msg, err := contactDel(idx)
+			if err != nil {
+				ctx.w.send(map[string]any{"ev": "error", "what": err.Error()})
+			} else {
+				ctx.w.send(map[string]any{"ev": "contact.saved", "ok": true, "msg": msg})
+			}
+		case "rec.list":
+			ctx.w.send(recListOp())
+		case "rec.data":
+			name, _ := req["name"].(string)
+			ctx.w.send(recDataOp(name))
+		case "rec.del":
+			base, _ := req["name"].(string)
+			ctx.w.send(recDelOp(base))
+		case "proxy.info":
+			ctx.w.send(proxyInfoOp())
 		case "forward.get":
 			ctx.w.send(map[string]any{"ev": "forward.cfg", "url": loadForwardURL()})
 		case "forward.set":
@@ -652,8 +699,16 @@ func handleAudio(c net.Conn, pcmDev string) {
 				}
 			}
 		}()
-		io.Copy(io.Discard, c) // 吸掉上行
-		return
+		up := make([]byte, pcmFrame)
+		for {
+			n, err := c.Read(up)
+			if n > 0 {
+				gRec.TapUp(up[:n])
+			}
+			if err != nil {
+				return
+			}
+		}
 	}
 
 	pcm, err := os.OpenFile(pcmDev, os.O_RDWR, 0)
@@ -668,6 +723,7 @@ func handleAudio(c net.Conn, pcmDev string) {
 			n, err := c.Read(buf)
 			if n > 0 {
 				pcm.Write(buf[:n])
+				gRec.TapUp(buf[:n])
 			}
 			if err != nil {
 				return
@@ -681,6 +737,7 @@ func handleAudio(c net.Conn, pcmDev string) {
 			if _, werr := c.Write(buf[:n]); werr != nil {
 				return
 			}
+			gRec.TapDown(buf[:n])
 		}
 		if err != nil {
 			return

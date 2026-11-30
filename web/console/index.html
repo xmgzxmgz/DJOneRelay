@@ -163,6 +163,24 @@ nav .inner { display: flex; width: 100%; max-width: 460px; padding: 6px 8px 10px
 
 /* ---- 设置页首卡 ---- */
 #setupCard .card-inner { padding: 2px; }
+
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keypad button {
+  background: rgba(79,142,247,.08); color: #cfe2f5; border: 1px solid #2a425f;
+  border-radius: 10px; padding: 10px 0; font-size: 16px; cursor: pointer;
+  font-family: ui-monospace, Menlo, monospace;
+}
+.keypad button:active { background: rgba(79,142,247,.25); }
+select {
+  width: 100%; background: rgba(10,17,26,.8); color: #e5edf4;
+  border: 1px solid #26364a; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 4px 0;
+}
+.recrow { display: flex; gap: 10px; align-items: center; padding: 9px 2px; border-bottom: 1px solid #1b2635; }
+.recrow:last-child { border-bottom: 0; }
+.recrow .mid { flex: 1; }
+.recrow .nm { font-size: 13px; color: #e5edf4; }
+.recrow .tm { font-size: 11px; color: #5f7488; }
+code { background: rgba(79,142,247,.08); padding: 1px 6px; border-radius: 5px; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -236,9 +254,21 @@ nav .inner { display: flex; width: 100%; max-width: 460px; padding: 6px 8px 10px
       </div>
       <div class="callstate" id="callState"></div>
       <div class="hint" id="voiceHint"></div>
+      <div id="dtmfPad" class="hidden" style="margin-top:12px">
+        <h2>分机按键（DTMF）</h2>
+        <div class="keypad">
+          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+          <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+          <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+          <button data-k="*">*</button><button data-k="0">0</button><button data-k="#">#</button>
+        </div>
+      </div>
       <h2 style="margin-top:16px">呼叫记录</h2>
       <button class="ghost" id="btnCallLog" style="margin-bottom:8px">刷新记录</button>
       <div id="callLog"></div>
+      <h2 style="margin-top:16px">通话录音</h2>
+      <button class="ghost" id="btnRecList" style="margin-bottom:8px">刷新录音</button>
+      <div id="recList"></div>
     </div>
 
     <div class="card hidden" id="tab-device">
@@ -275,7 +305,15 @@ nav .inner { display: flex; width: 100%; max-width: 460px; padding: 6px 8px 10px
 
     <div class="card hidden" id="tab-settings">
       <h2>短信转发</h2>
-      <label>转发地址（支持 Bark 或自定义 webhook POST）</label>
+      <label>通道</label>
+      <select id="fwdCh">
+        <option value="bark">Bark（iOS）</option>
+        <option value="tg">Telegram Bot</option>
+        <option value="feishu">飞书群机器人</option>
+        <option value="wecom">企业微信群机器人</option>
+        <option value="webhook">自定义 webhook（POST JSON）</option>
+      </select>
+      <label id="fwdLabel">Bark 服务器地址</label>
       <input id="fwdUrl" placeholder="https://api.day.app/你的Key">
       <div style="display:flex;gap:10px;margin-top:10px">
         <button class="act" id="btnFwdSave" style="flex:1">保存</button>

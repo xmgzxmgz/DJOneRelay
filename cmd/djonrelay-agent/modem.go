@@ -18,6 +18,8 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -506,7 +508,53 @@ func (m *FakeModem) Cmd(cmd string, timeout time.Duration) (string, error) {
 	case cmd == `AT+QENG="servingcell"`:
 		return `+QENG: "servingcell","NOCONN","LTE","BAND3",460,00,EA33E01,255,20,4,-85,-12,-75,4`, nil
 	case cmd == "AT+CPBR=1,50":
-		return "+CPBR: 1,\"+8613800138000\",129,\"" + encodeUCS2("张三") + "\"\n+CPBR: 2,\"+8613900139000\",129,\"" + encodeUCS2("李四") + "\"", nil
+		fakeContacts.Lock()
+		defer fakeContacts.Unlock()
+		var lines []string
+		idxs := []int{}
+		for k := range fakeContacts.m {
+			idxs = append(idxs, k)
+		}
+		sort.Ints(idxs)
+		for _, i := range idxs {
+			c := fakeContacts.m[i]
+			lines = append(lines, fmt.Sprintf("+CPBR: %d,\"%s\",129,\"%s\"", i, c[0], encodeUCS2(c[1])))
+		}
+		if len(lines) == 0 {
+			lines = append(lines,
+				"+CPBR: 1,\"+8613800138000\",129,\""+encodeUCS2("张三")+"\"",
+				"+CPBR: 2,\"+8613900139000\",129,\""+encodeUCS2("李四")+"\"")
+		}
+		return strings.Join(lines, "\n"), nil
+	case strings.HasPrefix(cmd, "AT+CPBW="):
+		body := strings.TrimPrefix(cmd, "AT+CPBW=")
+		// 两种形式：CPBW=<idx>（删除） / CPBW="<num>",129,"<name>"（新增）
+		if num := regexp.MustCompile(`^\d+$`); num.MatchString(body) {
+			idx, _ := strconv.Atoi(body)
+			fakeContacts.Lock()
+			delete(fakeContacts.m, idx)
+			fakeContacts.Unlock()
+			return "", nil
+		}
+		f := splitQuotedCSV(body)
+		if len(f) >= 3 {
+			name := f[2]
+			if dec := decodeUCS2IfHex(name); dec != "" && !strings.Contains(dec, "?") {
+				name = dec
+			}
+			fakeContacts.Lock()
+			next := 1
+			for k := range fakeContacts.m {
+				if k >= next {
+					next = k + 1
+				}
+			}
+			fakeContacts.m[next] = [2]string{f[0], name}
+			fakeContacts.Unlock()
+		}
+		return "", nil
+	case strings.HasPrefix(cmd, "AT+CUSD="):
+		return `+CUSD: 0,"余额：¥25.30，流量剩余 3.2GB",15`, nil
 	case strings.HasPrefix(cmd, `AT+CMGL`):
 		var lines []string
 		for _, s := range m.sms {
