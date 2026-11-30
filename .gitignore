@@ -1,8 +1,8 @@
-# 二进制与产物
-serverd
-simrelay-device
-payload/simrelay-device
-payload/MANIFEST.json
+# 二进制与产物（仅仓库根目录 / payload 下的构建输出）
+/serverd
+/simrelay-device
+/payload/simrelay-device
+/payload/MANIFEST.json
 
 # 运行数据
 tokens.json
