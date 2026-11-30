@@ -8,67 +8,104 @@
 :root { color-scheme: dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body {
-  margin: 0; background: #0f1720; color: #e6edf3;
-  font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  margin: 0; background: #101418; color: #d7dde3;
+  font: 15px/1.65 -apple-system, "PingFang SC", "Segoe UI", sans-serif;
 }
-.app { max-width: 520px; margin: 0 auto; padding: 14px 14px 90px; }
-header { display: flex; align-items: center; gap: 10px; padding: 6px 2px 14px; }
-header h1 { font-size: 18px; margin: 0; flex: 1; }
-.dot { width: 9px; height: 9px; border-radius: 99px; background: #6b7a8c; }
-.dot.on { background: #2ea043; }
-.card { background: #16222e; border: 1px solid #24384a; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
-.card h2 { font-size: 13px; margin: 0 0 10px; color: #7cc7ff; letter-spacing: .5px; }
-.tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.app { max-width: 480px; margin: 0 auto; padding: 0 16px 80px; }
+
+header {
+  display: flex; align-items: center; gap: 9px;
+  padding: 18px 2px 14px; border-bottom: 1px solid #23282e; margin-bottom: 4px;
+}
+header h1 { font-size: 15px; font-weight: 500; margin: 0; flex: 1; letter-spacing: .3px; }
+.dot { width: 8px; height: 8px; border-radius: 99px; background: #3a4149; }
+.dot.on { background: #4caf7d; }
+
+.tabs { display: flex; border-bottom: 1px solid #23282e; margin-bottom: 16px; }
 .tabs button {
-  flex: 1; background: #16222e; color: #93a4b5; border: 1px solid #24384a;
-  border-radius: 10px; padding: 10px 0; font-size: 14px; cursor: pointer;
+  flex: 1; background: none; border: 0; color: #8a939c;
+  padding: 11px 0 9px; font-size: 13.5px; cursor: pointer;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
 }
-.tabs button.on { color: #fff; border-color: #1d6fd4; background: #17324e; }
-button.act { background: #1d6fd4; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-size: 14px; cursor: pointer; }
-button.ghost { background: #24384a; color: #cfe1f2; border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+.tabs button.on { color: #e8edf2; border-bottom-color: #4f8ef7; }
+
+.card {
+  background: #161b21; border: 1px solid #23282e; border-radius: 10px;
+  padding: 14px 16px; margin-bottom: 14px;
+}
+.card h2 { font-size: 12px; margin: 0 0 10px; color: #8a939c; font-weight: 400; letter-spacing: .5px; }
+
+button.act {
+  background: #2b62d9; color: #fff; border: 0; border-radius: 7px;
+  padding: 9px 18px; font-size: 14px; cursor: pointer; font-weight: 500;
+}
+button.ghost {
+  background: none; color: #aab3bc; border: 1px solid #2c333a;
+  border-radius: 7px; padding: 8px 14px; font-size: 13px; cursor: pointer;
+}
+button.ghost:hover { color: #d7dde3; border-color: #3a424a; }
+
 input, textarea {
-  width: 100%; background: #0f1720; color: #e6edf3; border: 1px solid #24384a;
-  border-radius: 8px; padding: 9px 12px; font-size: 14px; margin: 4px 0;
+  width: 100%; background: #101418; color: #d7dde3; border: 1px solid #2c333a;
+  border-radius: 7px; padding: 9px 11px; font-size: 14px; margin: 4px 0;
   font-family: inherit;
 }
-textarea { resize: vertical; min-height: 64px; }
-label { font-size: 12px; color: #93a4b5; }
-.statusline { display: flex; gap: 14px; font-size: 13px; color: #9fb3c8; flex-wrap: wrap; }
-.statusline b { color: #e6edf3; }
-.sms { padding: 10px 4px; border-bottom: 1px solid #1c2c3a; }
+input:focus, textarea:focus { outline: none; border-color: #4f8ef7; }
+textarea { resize: vertical; min-height: 60px; }
+label { font-size: 12px; color: #8a939c; }
+.statusline { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
+.statusline .row { display: flex; justify-content: space-between; border-bottom: 1px solid #1d2228; padding-bottom: 9px; }
+.statusline .row:last-child { border-bottom: 0; padding-bottom: 0; }
+.statusline span { color: #8a939c; }
+.statusline b { color: #e8edf2; font-weight: 500; }
+
+.sms { padding: 10px 2px; border-bottom: 1px solid #1d2228; }
 .sms:last-child { border-bottom: 0; }
-.sms .from { font-size: 13px; color: #7cc7ff; }
-.sms .txt { font-size: 14px; margin: 2px 0; word-break: break-all; }
-.sms .tm { font-size: 11px; color: #5e7f9b; }
-.sms.unread .from::after { content: " ●"; color: #e3b341; font-size: 10px; }
+.sms .from { font-size: 12.5px; color: #8a939c; }
+.sms .txt { font-size: 14px; margin: 3px 0; word-break: break-all; color: #e8edf2; }
+.sms .tm { font-size: 11px; color: #5b636b; }
+.sms.unread .from::before { content: "●"; color: #4f8ef7; font-size: 9px; margin-right: 6px; }
 .callbar { display: flex; gap: 10px; align-items: center; }
-.callstate { font-size: 14px; color: #e3b341; flex: 1; }
-.btn-danger { background: #b62324 !important; }
-.btn-ok { background: #2ea043 !important; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 100px;
-  background: #24384a; color: #fff; padding: 8px 18px; border-radius: 99px; font-size: 13px; display: none; }
-.hint { font-size: 12px; color: #5e7f9b; margin-top: 6px; }
+.callstate { font-size: 13.5px; color: #b8c2cb; margin-top: 10px; }
+.btn-danger { background: #b23b3b !important; }
+.btn-ok { background: #3d8f63 !important; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 90px;
+  background: #23282e; color: #e8edf2; padding: 8px 18px; border-radius: 7px;
+  font-size: 13px; display: none; border: 1px solid #2c333a;
+}
 .hidden { display: none !important; }
+.hint { font-size: 12px; color: #5b636b; margin-top: 8px; }
+#atLog, #simList {
+  background: #101418; border: 1px solid #23282e; border-radius: 7px;
+  padding: 9px 11px; font: 12px/1.7 ui-monospace, Menlo, monospace; color: #9fb0bf;
+  max-height: 210px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+  min-height: 44px; margin-top: 8px;
+}
+#simList { font-family: inherit; }
+#simList .sms .tm a { color: #4f8ef7; margin-left: 6px; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row input { flex: 1; margin: 0; }
 </style>
 </head>
 <body>
 <div class="app">
+
   <header>
     <div class="dot" id="connDot"></div>
-    <h1>DJOneRelay 控制台</h1>
+    <h1>DJOneRelay</h1>
   </header>
 
   <div class="card" id="setupCard">
-    <h2>连接设置</h2>
-    <label>云端地址（ws:// 或 wss://，留空则用当前站点）</label>
+    <label>云端地址（wss:// 或 ws://，留空用当前站点）</label>
     <input id="server" placeholder="wss://cloud.example.com">
     <label>Token</label>
     <input id="token" placeholder="32 位 Token">
-    <div style="margin-top:10px;display:flex;gap:10px">
+    <div style="display:flex;gap:10px;margin-top:12px">
       <button class="act" id="btnConnect">连接</button>
       <button class="ghost" id="btnForget">清除记忆</button>
     </div>
-    <div class="hint">Token 来自刷机完成页或 /flash/ 的「Token 回查」。</div>
+    <div class="hint">Token 来自刷机完成页或刷机页的「Token 回查」。</div>
   </div>
 
   <div id="main" class="hidden">
@@ -82,25 +119,23 @@ label { font-size: 12px; color: #93a4b5; }
     <div class="card" id="tab-status">
       <h2>模块状态</h2>
       <div class="statusline">
-        <span>信号 <b id="stSignal">-</b></span>
-        <span>网络 <b id="stNet">-</b></span>
-        <span>运营商 <b id="stOp">-</b></span>
-        <span>本机号 <b id="stNum">-</b></span>
+        <div class="row"><span>信号</span><b id="stSignal">-</b></div>
+        <div class="row"><span>网络</span><b id="stNet">-</b></div>
+        <div class="row"><span>运营商</span><b id="stOp">-</b></div>
+        <div class="row"><span>本机号</span><b id="stNum">-</b></div>
       </div>
-      <div style="margin-top:12px"><button class="ghost" id="btnRefresh">刷新状态</button></div>
+      <div style="margin-top:14px"><button class="ghost" id="btnRefresh">刷新状态</button></div>
     </div>
 
-    <div class="card" id="tab-sms">
+    <div class="card" id="tab-sms" class2="hidden">
       <h2>短信</h2>
-      <div style="display:flex;gap:10px">
-        <button class="ghost" id="btnSmsList">刷新列表</button>
-      </div>
+      <button class="ghost" id="btnSmsList">刷新列表</button>
       <div style="margin-top:12px">
         <label>收件人</label><input id="smsTo" placeholder="+8613800138000">
         <label>内容</label><textarea id="smsText" placeholder="短信内容…"></textarea>
         <button class="act" id="btnSmsSend" style="margin-top:6px">发送</button>
       </div>
-      <div id="smsList" style="margin-top:10px"></div>
+      <div id="smsList" style="margin-top:8px"></div>
     </div>
 
     <div class="card" id="tab-call">
@@ -111,29 +146,27 @@ label { font-size: 12px; color: #93a4b5; }
         <button class="act btn-danger hidden" id="btnHangup">挂断</button>
         <button class="act btn-ok hidden" id="btnAnswer">接听</button>
       </div>
-      <div class="callstate" id="callState" style="margin-top:10px"></div>
+      <div class="callstate" id="callState"></div>
       <div class="hint" id="voiceHint"></div>
     </div>
 
-    <div class="card" id="tab-tools" class="hidden">
+    <div class="card" id="tab-tools">
       <h2>AT 控制台</h2>
       <div class="row">
         <input id="atCmd" placeholder="AT+CSQ" style="font-family:ui-monospace,Menlo,monospace">
         <button class="act" id="btnAtSend">发送</button>
       </div>
-      <div id="atLog" style="margin-top:10px;background:#0b1219;border:1px solid #1c2c3a;border-radius:8px;padding:10px 12px;font:12px/1.6 ui-monospace,Menlo,monospace;color:#9fb3c8;max-height:220px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;min-height:60px"></div>
+      <div id="atLog"></div>
     </div>
 
-    <div class="card" id="tab-tools2" class="hidden">
+    <div class="card" id="tab-tools2">
       <h2>模组高级操作</h2>
-      <div style="margin-bottom:14px">
-        <button class="ghost" id="btnSimList">📋 列出 eSIM Profile</button>
-        <div id="simList" style="margin-top:8px"></div>
-      </div>
-      <div style="border-top:1px solid #1c2c3a;padding-top:12px">
-        <div class="hint">⚠️ 危险：把模组 USB 身份永久改写为标准 Quectel EC25（改后电脑/系统按 EC25 识别，图传功能失效，可用 EDL 恢复）：</div>
+      <button class="ghost" id="btnSimList">列出 eSIM Profile</button>
+      <div id="simList"></div>
+      <div style="border-top:1px solid #1d2228;margin-top:14px;padding-top:12px">
+        <div class="hint">⚠ 把模组 USB 身份永久改写为标准 Quectel EC25（图传功能失效，可用 EDL 恢复）：</div>
         <button class="act btn-danger" id="btnDisguise" style="margin-top:8px">一键伪装 EC25</button>
-        <div class="hint" id="disguiseMsg" style="margin-top:6px"></div>
+        <div class="hint" id="disguiseMsg"></div>
       </div>
     </div>
   </div>
