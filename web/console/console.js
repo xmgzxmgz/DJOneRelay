@@ -97,6 +97,51 @@ function handle(m) {
         case "error":
             toast("错误：" + m.what);
             break;
+        case "at.out":
+            atLogAppend((m.ok ? "» " : "✗ ") + m.cmd + "\n" + (m.text || "") + (m.err ? "\n[err] " + m.err : ""));
+            break;
+        case "disguise":
+            $("disguiseMsg").textContent = m.ok ? (m.msg || "已写入，模块重启中") : ("失败：" + (m.err || ""));
+            if (m.ok) toast("已伪装 EC25，模块重启中");
+            break;
+        case "sim.list":
+            renderSim(m);
+            break;
+        case "sim.done":
+            toast(m.msg || "操作完成");
+            send({ op: "sim.list" });
+            break;
+    }
+}
+
+// ---------- 工具页 ----------
+function atLogAppend(s) {
+    const el = $("atLog");
+    el.textContent += s + "\n";
+    el.scrollTop = el.scrollHeight;
+}
+function sendAt() {
+    const c = $("atCmd").value.trim();
+    if (!c) return;
+    send({ op: "at.cmd", cmd: c });
+    $("atCmd").value = "";
+}
+function renderSim(m) {
+    const box = $("simList");
+    if (m.items) {
+        box.innerHTML = m.items.map(it =>
+            '<div class="sms"><div class="from">' + esc(it.nickname || it.iccid) +
+            ' · ' + (it.state === "enabled" ? "✅启用" : "停用") + '</div>' +
+            '<div class="tm">' + esc(it.iccid) +
+            ' <a href="#" data-en="' + esc(it.iccid) + '">启用</a> · <a href="#" data-del="' + esc(it.iccid) + '">删除</a></div></div>'
+        ).join("");
+        box.querySelectorAll("[data-en]").forEach(a => a.onclick = (e) => { e.preventDefault(); send({ op: "sim.enable", iccid: a.dataset.en }); });
+        box.querySelectorAll("[data-del]").forEach(a => a.onclick = (e) => {
+            e.preventDefault();
+            if (confirm("确认删除该 eSIM Profile？此操作不可逆。")) send({ op: "sim.delete", iccid: a.dataset.del });
+        });
+    } else if (m.text) {
+        box.innerHTML = '<div class="tm" style="white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace">' + esc(m.text) + "</div>";
     }
 }
 
@@ -205,11 +250,20 @@ window.addEventListener("DOMContentLoaded", () => {
         b.onclick = () => {
             document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on"));
             b.classList.add("on");
-            ["status", "sms", "call"].forEach(t => {
-                $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab);
+            ["status", "sms", "call", "tools", "tools2"].forEach(t => {
+                const el = $("tab-" + t);
+                if (el) el.classList.toggle("hidden", t !== b.dataset.tab && t !== (b.dataset.tab === "tools" ? "tools2" : b.dataset.tab));
             });
         };
     });
+    $("btnAtSend").onclick = sendAt;
+    $("atCmd").addEventListener("keydown", e => { if (e.key === "Enter") sendAt(); });
+    $("btnSimList").onclick = () => send({ op: "sim.list" });
+    $("btnDisguise").onclick = () => {
+        if (confirm("⚠️ 将把模组 USB 身份永久改写为 EC25（0x2C7C:0x0125）并重启模组。\n图传相关功能会失效，确定继续？")) {
+            send({ op: "modem.disguise", confirm: true });
+        }
+    };
     // 有记忆则自动连
     if (localStorage.getItem("djonrelay.token")) connect();
 });

@@ -76,6 +76,7 @@ label { font-size: 12px; color: #93a4b5; }
       <button data-tab="status" class="on">状态</button>
       <button data-tab="sms">短信</button>
       <button data-tab="call">通话</button>
+      <button data-tab="tools">工具</button>
     </div>
 
     <div class="card" id="tab-status">
@@ -112,6 +113,28 @@ label { font-size: 12px; color: #93a4b5; }
       </div>
       <div class="callstate" id="callState" style="margin-top:10px"></div>
       <div class="hint" id="voiceHint"></div>
+    </div>
+
+    <div class="card" id="tab-tools" class="hidden">
+      <h2>AT 控制台</h2>
+      <div class="row">
+        <input id="atCmd" placeholder="AT+CSQ" style="font-family:ui-monospace,Menlo,monospace">
+        <button class="act" id="btnAtSend">发送</button>
+      </div>
+      <div id="atLog" style="margin-top:10px;background:#0b1219;border:1px solid #1c2c3a;border-radius:8px;padding:10px 12px;font:12px/1.6 ui-monospace,Menlo,monospace;color:#9fb3c8;max-height:220px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;min-height:60px"></div>
+    </div>
+
+    <div class="card" id="tab-tools2" class="hidden">
+      <h2>模组高级操作</h2>
+      <div style="margin-bottom:14px">
+        <button class="ghost" id="btnSimList">📋 列出 eSIM Profile</button>
+        <div id="simList" style="margin-top:8px"></div>
+      </div>
+      <div style="border-top:1px solid #1c2c3a;padding-top:12px">
+        <div class="hint">⚠️ 危险：把模组 USB 身份永久改写为标准 Quectel EC25（改后电脑/系统按 EC25 识别，图传功能失效，可用 EDL 恢复）：</div>
+        <button class="act btn-danger" id="btnDisguise" style="margin-top:8px">一键伪装 EC25</button>
+        <div class="hint" id="disguiseMsg" style="margin-top:6px"></div>
+      </div>
     </div>
   </div>
 

@@ -31,6 +31,11 @@
 {"op":"call.answer"}                        // 接听来电
 {"op":"call.hangup"}                        // 挂断（呼出/来电/通话中均可用）
 {"op":"call.dtmf","digit":"5"}              // 通话中发 DTMF
+{"op":"at.cmd","cmd":"AT+CSQ"}              // AT 透传（工具页控制台）
+{"op":"modem.disguise","confirm":true}      // 永久伪装 EC25（需 confirm，模组重启）
+{"op":"sim.list"}                           // eSIM Profile 列表（模块需有 lpac）
+{"op":"sim.enable","iccid":"8986..."}       // 启用 Profile
+{"op":"sim.delete","iccid":"8986..."}       // 删除 Profile（不可逆）
 ```
 
 ### 2.2 模块 → 客户端（响应与事件）
@@ -49,6 +54,10 @@
 {"ev":"call.state","state":"dialing|ringing|incoming|active|ended","number":"+86..."}
 {"ev":"sms.recv","from":"+86...","text":"...","time":"..."}     // 异步：新短信
 {"ev":"error","what":"..."}
+{"ev":"at.out","cmd":"...","ok":true,"text":"+CSQ: 23,99"}       // AT 回显
+{"ev":"disguise","ok":true,"msg":"已写入 EC25 身份，模块重启中"}
+{"ev":"sim.list","items":[{"iccid":"...","nickname":"...","state":"enabled"}]}
+{"ev":"sim.done","ok":true,"msg":"..."}
 ```
 
 `call.state` 状态机：`incoming`（来电）→ `active`（`call.answer`）→ `ended`；

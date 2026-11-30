@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"os/exec"
 	"strconv"
 	"sync"
 	"time"
@@ -268,6 +269,45 @@ func handleCtrl(modem Modem, c net.Conn) {
 		case "call.dtmf":
 			d, _ := req["digit"].(string)
 			modem.Cmd("AT+VTS="+d, 2*time.Second)
+		case "at.cmd":
+			// AT 透传（工具页控制台用）。允许任意指令——面板本身就是调试口。
+			cmd, _ := req["cmd"].(string)
+			if cmd == "" {
+				ctx.w.send(map[string]any{"ev": "at.out", "ok": false, "err": "缺 cmd"})
+				continue
+			}
+			out, err := modem.Cmd(cmd, 6*time.Second)
+			resp := map[string]any{"ev": "at.out", "cmd": cmd, "text": out}
+			if err != nil {
+				resp["ok"] = false
+				resp["err"] = err.Error()
+			} else {
+				resp["ok"] = true
+			}
+			ctx.w.send(resp)
+		case "modem.disguise":
+			// 一键伪装成标准 Quectel EC25：AT+QCFG="usbcfg",0x2C7C,0x0125
+			// 写入后模块重启生效（连接会断，客户端重连即可）。
+			if v, _ := req["confirm"].(bool); !v {
+				ctx.w.send(map[string]any{"ev": "disguise", "ok": false, "err": "缺少 confirm（危险操作）"})
+				continue
+			}
+			out, err := modem.Cmd(`AT+QCFG="usbcfg",0x2C7C,0x0125`, 6*time.Second)
+			if err != nil {
+				ctx.w.send(map[string]any{"ev": "disguise", "ok": false, "err": err.Error(), "text": out})
+				continue
+			}
+			modem.Cmd("AT+CFUN=1,1", 3*time.Second) // 重启生效；隧道会断，device 会自动重连
+			ctx.w.send(map[string]any{"ev": "disguise", "ok": true,
+				"msg": "已写入 EC25 身份，模块重启中（约 30 秒后重连）"})
+		case "sim.list":
+			ctx.w.send(simOp(ctx, "list", ""))
+		case "sim.enable":
+			iccid, _ := req["iccid"].(string)
+			ctx.w.send(simOp(ctx, "enable", iccid))
+		case "sim.delete":
+			iccid, _ := req["iccid"].(string)
+			ctx.w.send(simOp(ctx, "delete", iccid))
 		default:
 			ctx.w.send(map[string]any{"ev": "error", "what": "未知 op: " + op})
 		}
@@ -283,6 +323,48 @@ func intOf(v any) int {
 		return n
 	}
 	return 0
+}
+
+// ---------------------------------------------------------------------------
+// eSIM 管理：模块上有 lpac 时走 lpac，fake 模式返回模拟数据
+// ---------------------------------------------------------------------------
+
+func simOp(ctx *connCtx, action, iccid string) map[string]any {
+	fake := os.Getenv("DJONRELAY_AGENT_FAKE") == "1"
+	if fake {
+		switch action {
+		case "list":
+			return map[string]any{"ev": "sim.list", "lpac": true, "items": []map[string]any{
+				{"iccid": "89860123456789012345", "nickname": "主卡-移动", "state": "enabled"},
+				{"iccid": "89860987654321098765", "nickname": "备用-联通", "state": "disabled"},
+			}}
+		case "enable":
+			return map[string]any{"ev": "sim.done", "ok": true, "msg": "（fake）已启用 " + iccid}
+		case "delete":
+			return map[string]any{"ev": "sim.done", "ok": true, "msg": "（fake）已删除 " + iccid}
+		}
+	}
+	lpac := "/data/djonrelay/bin/lpac"
+	if _, err := os.Stat(lpac); err != nil {
+		return map[string]any{"ev": "error", "what": "模块上未部署 lpac（放到 /data/djonrelay/bin/lpac 并重刷即可）"}
+	}
+	var out []byte
+	var err error
+	switch action {
+	case "list":
+		out, err = exec.Command(lpac, "profile", "list").CombinedOutput()
+	case "enable":
+		out, err = exec.Command(lpac, "profile", "enable", iccid).CombinedOutput()
+	case "delete":
+		out, err = exec.Command(lpac, "profile", "delete", iccid).CombinedOutput()
+	}
+	if err != nil {
+		return map[string]any{"ev": "error", "what": "lpac 执行失败: " + string(out)}
+	}
+	if action == "list" {
+		return map[string]any{"ev": "sim.list", "lpac": true, "text": string(out)}
+	}
+	return map[string]any{"ev": "sim.done", "ok": true, "msg": string(out)}
 }
 
 // ---------------------------------------------------------------------------
