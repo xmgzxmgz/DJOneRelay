@@ -1,18 +1,18 @@
 #!/bin/sh
 # ============================================================================
-# ModemRelay 开机自启（模块侧，sysvinit 风格）
+# DJOneRelay 开机自启（模块侧，sysvinit 风格）
 #
 # 模块插充电宝/车载 USB 时只有 4G 网络，运营商分配 CGNAT 地址（10.x），
-# 外部无法主动连入。modemrelay-device 主动外连云端中转，把本机业务端口
+# 外部无法主动连入。djonrelay-device 主动外连云端中转，把本机业务端口
 # 接出去，手机客户端即可经云端访问。
 #
 # 关键点：必须 setsid —— 从 adb shell / 串口手工执行时，不加 setsid 的话
 # 会话一断进程就被 SIGHUP 带走（实战踩过的坑）。
 # ============================================================================
-DAEMON=/data/modemrelay/run.sh
-LOCK=/data/modemrelay/.device.pid
+DAEMON=/data/djonrelay/run.sh
+LOCK=/data/djonrelay/.device.pid
 
-[ -x /data/modemrelay/modemrelay-device ] || exit 0
+[ -x /data/djonrelay/djonrelay-device ] || exit 0
 [ -f "$DAEMON" ] || exit 0
 
 case "$1" in

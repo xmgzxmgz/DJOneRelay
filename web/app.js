@@ -1,5 +1,5 @@
 // ============================================================================
-// ModemRelay 网页直刷 —— 浏览器内实现 ADB 协议（基于 WebUSB），零第三方依赖
+// DJOneRelay 网页直刷 —— 浏览器内实现 ADB 协议（基于 WebUSB），零第三方依赖
 //
 // 能力：
 //   - WebUSB 打开模块的 ADB 接口，完成 CNXN/AUTH 握手（RSA 签名，密钥存
@@ -52,8 +52,8 @@ function toB64(bytes) {
 class AdbError extends Error {}
 
 // ---------- RSA 密钥（ADB 主机密钥，存 localStorage） ----------
-const KEY_PRIV = "modemrelay.adb.priv";
-const KEY_PUB = "modemrelay.adb.pub";
+const KEY_PRIV = "djonrelay.adb.priv";
+const KEY_PUB = "djonrelay.adb.pub";
 
 async function loadAdbKey() {
     let privJwk = null, pubJwk = null;
@@ -152,7 +152,7 @@ class Adb {
             } else {
                 // 签名不被认可 → 上交公钥，模块会记住这台浏览器
                 const spki = await crypto.subtle.exportKey("spki", key.pub);
-                await this.send(A_AUTH, 3, 0, enc.encode(toB64(new Uint8Array(spki)) + " modemrelay@web\u0000"));
+                await this.send(A_AUTH, 3, 0, enc.encode(toB64(new Uint8Array(spki)) + " djonrelay@web\u0000"));
             }
             m = await this.recv();
         }
@@ -302,7 +302,7 @@ async function doFlash() {
         // 2. 建目录
         setProgress(20, "建目录…");
         await state.adb.shell(
-            "mkdir -p /data/modemrelay/bin /data/modemrelay/log /data/modemrelay/kernel /data/modemrelay/voice-runtime /data/modemrelay-setup/etc");
+            "mkdir -p /data/djonrelay/bin /data/djonrelay/log /data/djonrelay/kernel /data/djonrelay/voice-runtime /data/djonrelay-setup/etc");
 
         // 3. 下载 + 校验 + push 各文件
         const entries = Object.entries(state.manifest.files);
@@ -316,9 +316,9 @@ async function doFlash() {
             if (hex !== meta.sha256) throw new Error(rel + " sha256 校验不符");
             // 目标路径：etc/ 与 install.sh 进暂存目录，其余直推最终路径
             const dest = rel.startsWith("etc/") || rel === "install.sh"
-                ? "/data/modemrelay-setup/" + rel
-                : "/data/modemrelay/" + rel;
-            const exec = rel === "modemrelay-device" || rel === "run.sh" || rel === "install.sh";
+                ? "/data/djonrelay-setup/" + rel
+                : "/data/djonrelay/" + rel;
+            const exec = rel === "djonrelay-device" || rel === "run.sh" || rel === "install.sh";
             await state.adb.push(dest, bytes, exec ? 0o100755 : 0o100644);
             logLine("  ↑ " + rel + " (" + bytes.length + " 字节)");
             done++;
@@ -326,13 +326,13 @@ async function doFlash() {
 
         // 4. 写 token / server / ports
         setProgress(85, "写配置…");
-        await state.adb.push("/data/modemrelay/token", enc.encode(token), 0o100600);
+        await state.adb.push("/data/djonrelay/token", enc.encode(token), 0o100600);
         const server = $("serverAddr").value.trim();
-        if (server) await state.adb.push("/data/modemrelay/server", enc.encode(server), 0o100644);
+        if (server) await state.adb.push("/data/djonrelay/server", enc.encode(server), 0o100644);
 
         // 5. 运行 install.sh（装自启 + 清理暂存）
         setProgress(90, "安装…");
-        const out = await state.adb.shell("sh /data/modemrelay-setup/install.sh /data/modemrelay-setup");
+        const out = await state.adb.shell("sh /data/djonrelay-setup/install.sh /data/djonrelay-setup");
         logLine(out.trim() || "（无输出）");
 
         setProgress(100, "✅ 刷机完成");

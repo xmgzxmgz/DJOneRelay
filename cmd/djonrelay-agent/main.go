@@ -1,4 +1,4 @@
-// modemrelay-agent 主程序：7575 控制面 + 7580 语音 PCM
+// djonrelay-agent 主程序：7575 控制面 + 7580 语音 PCM
 package main
 
 import (
@@ -28,7 +28,7 @@ func capLog(p string) {
 }
 
 func init() {
-	base := envOr("MODEMRELAY_HOME", "/data/modemrelay")
+	base := envOr("DJONRELAY_HOME", "/data/djonrelay")
 	_ = os.MkdirAll(base+"/log", 0o755)
 	if f, err := os.OpenFile(base+"/log/agent.log", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
 		log.SetOutput(f)
@@ -37,7 +37,7 @@ func init() {
 }
 
 func main() {
-	atDev := flag.String("at", "", "AT 串口设备（空则读 $MODEMRELAY_HOME/agent.at 或走 fake）")
+	atDev := flag.String("at", "", "AT 串口设备（空则读 $DJONRELAY_HOME/agent.at 或走 fake）")
 	atBaud := flag.Int("baud", 115200, "AT 串口波特率")
 	ctrl := flag.String("ctrl", "127.0.0.1:7575", "控制面监听")
 	audio := flag.String("audio", "127.0.0.1:7580", "语音 PCM 监听")
@@ -46,10 +46,10 @@ func main() {
 
 	var modem Modem
 	if *atDev == "" {
-		*atDev = envOr("MODEMRELAY_HOME", "/data/modemrelay") + "/agent.at"
+		*atDev = envOr("DJONRELAY_HOME", "/data/djonrelay") + "/agent.at"
 	}
 	switch {
-	case os.Getenv("MODEMRELAY_AGENT_FAKE") == "1":
+	case os.Getenv("DJONRELAY_AGENT_FAKE") == "1":
 		log.Printf("使用 fake modem（联调模式）")
 		modem = NewFakeModem()
 	default:
@@ -196,7 +196,7 @@ func handleCtrl(modem Modem, c net.Conn) {
 		op, _ := req["op"].(string)
 		switch op {
 		case "hello":
-			ctx.w.send(map[string]any{"ev": "hello", "proto": protoVersion, "agent": "modemrelay-agent/0.1", "voice": modem.Voice()})
+			ctx.w.send(map[string]any{"ev": "hello", "proto": protoVersion, "agent": "djonrelay-agent/0.1", "voice": modem.Voice()})
 		case "status":
 			ctx.w.send(map[string]any{"ev": "status", "signal": modem.Signal(), "net": modem.Net(),
 				"operator": modem.Operator(), "number": modem.Number()})

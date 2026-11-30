@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.modemrelay.app"
+    namespace = "com.djonrelay.app"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.modemrelay.app"
+        applicationId = "com.djonrelay.app"
         minSdk = 26
         targetSdk = 34
         versionCode = 1

@@ -1,4 +1,4 @@
-# ModemRelay 客户端协议 v1
+# DJOneRelay 客户端协议 v1
 
 本文定义**手机/网页客户端 ↔ 模块**之间的开放协议。客户端经云端中转
 （见 `PROTOCOL.md`）访问模块的两个本地端口，本协议即这两个端口上承载的内容。
@@ -39,7 +39,7 @@
 **请求-响应必须回执**，事件随时可来，客户端必须都能处理。
 
 ```json
-{"ev":"hello","proto":1,"agent":"modemrelay-agent/0.1","voice":true}
+{"ev":"hello","proto":1,"agent":"djonrelay-agent/0.1","voice":true}
 {"ev":"status","signal":23,"net":"LTE","operator":"CMCC","sim":1,"number":"+8613800138000"}
 {"ev":"sms.sent","ok":true,"to":"+8613800138000}
 {"ev":"sms.sent","ok":false,"err":"CMS ERROR: 500"}

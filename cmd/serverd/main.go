@@ -1,4 +1,4 @@
-// serverd —— ModemRelay 云端中转服务端
+// serverd —— DJOneRelay 云端中转服务端
 //
 // 职责：
 //   1. 接受模块端的反向隧道连接（模块在 4G CGNAT 后，只能主动外连）
@@ -25,7 +25,7 @@ import (
 	"strings"
 	"sync"
 
-	"modemrelay/internal/ws"
+	"djonrelay/internal/ws"
 )
 
 // ---------------------------------------------------------------------------

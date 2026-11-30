@@ -1,4 +1,4 @@
-# ModemRelay 线路协议 v1
+# DJOneRelay 线路协议 v1
 
 ## 1. 概述
 

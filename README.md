@@ -1,16 +1,20 @@
-# modemrelay
+# DJOneRelay
 
-把一块 USB 4G 模组（大疆图传一代 / Quectel EG25-G 等）变成一台**可远程访问的
-蜂窝终端**：模组放在异地（充电宝/车载 USB 供电，只有 4G 网络），你在任何地方
-通过云端中转查看状态、收发短信、接打电话。
+面向**大疆一代 4G 模组**（DJOneHub 生态硬件，EG25-G/QDC507 同源）的云端中继：
+把模组放在异地（充电宝/车载 USB 供电，只有 4G 网络），你在任何地方通过云端
+中转查看状态、收发短信、接打电话。
+
+定位：DJOneHub / VoHive / HiDeck 等本地管理工具负责"模组插在电脑上"的场景，
+本项目补上"模组在千里之外"的场景——反向隧道 + 云端按 Token 路由，模组侧
+控制面实现与这些工具可以互替。
 
 由三部分组成，均可自行部署，无第三方服务依赖：
 
 | 组件 | 运行位置 | 说明 |
 |---|---|---|
-| `modemrelay-server` | 公网 VPS | 接收模组反向隧道，按 Token 把客户端连接路由到对应模组；提供 Token 管理 API 与静态页面 |
-| `modemrelay-device` | 4G 模组 | 反向隧道客户端，把模组本地端口经云端接出（ARM32 静态编译） |
-| `modemrelay-agent` | 4G 模组 | 控制面服务：AT 串口驱动，实现短信/通话/状态协议，可选 PCM 语音转发 |
+| `djonrelay-server` | 公网 VPS | 接收模组反向隧道，按 Token 把客户端连接路由到对应模组；提供 Token 管理 API 与静态页面 |
+| `djonrelay-device` | 4G 模组 | 反向隧道客户端，把模组本地端口经云端接出（ARM32 静态编译） |
+| `djonrelay-agent` | 4G 模组 | 控制面服务：AT 串口驱动，实现短信/通话/状态协议，可选 PCM 语音转发 |
 
 客户端：Web 控制台（浏览器）、Android（Kotlin/Compose）、iOS（SwiftUI），
 共用 `docs/CLIENT-PROTOCOL.md` 定义的控制协议。网页直刷（`web/`）在浏览器内
@@ -23,12 +27,12 @@
 
 ```
 ┌────────────────── 模组侧（异地，4G CGNAT 后）──────────────────┐
-│  modemrelay-agent ── 127.0.0.1:7575(控制) / 7580(PCM 音频)     │
+│  djonrelay-agent ── 127.0.0.1:7575(控制) / 7580(PCM 音频)     │
 │        ▲                                                       │
-│  modemrelay-device ── 主动外连 ──► 云端 :19000（反向隧道）     │
+│  djonrelay-device ── 主动外连 ──► 云端 :19000（反向隧道）     │
 └─────────────────────────────────────────────────────────────────┘
                                    │
-                        云端 modemrelay-server
+                        云端 djonrelay-server
                         - Token 路由（客户端 → 模组）
                         - Token 管理 API（/api/token）
                         - 静态托管 /flash（网页直刷）、/app（控制台）
@@ -48,13 +52,13 @@
 
 ```bash
 # 云端
-go build -o modemrelay-server ./cmd/serverd
+go build -o djonrelay-server ./cmd/serverd
 
 # 模组侧（ARM32 静态）
 CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 \
-  go build -trimpath -ldflags='-s -w' -o payload/modemrelay-device ./cmd/modemrelay-device
+  go build -trimpath -ldflags='-s -w' -o payload/djonrelay-device ./cmd/djonrelay-device
 CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 \
-  go build -trimpath -ldflags='-s -w' -o payload/modemrelay-agent ./cmd/modemrelay-agent
+  go build -trimpath -ldflags='-s -w' -o payload/djonrelay-agent ./cmd/djonrelay-agent
 
 # 载荷校验清单（网页直刷用）
 go run ./cmd/mkmanifest payload
@@ -63,7 +67,7 @@ go run ./cmd/mkmanifest payload
 ### 部署云端
 
 ```bash
-./modemrelay-server \
+./djonrelay-server \
   -listen :19000 \
   -ports 7575,7580 \
   -http :8443 \
@@ -80,9 +84,9 @@ go run ./cmd/mkmanifest payload
 4. 页面里连接设备 → 填设备号（IMEI/序列号）→ 开始刷机（约 1~3 分钟）。
 5. 刷完页面显示 Token；模组通电后约 1 分钟上线，"Token 回查"可随时查询。
 
-刷机内容：向模组 `/data/modemrelay/` 推入两个静态二进制与脚本，写
-`/etc/init.d/modemrelay` 自启（remount rw → 写入 → remount ro），不改动
-基带固件，删除 `/data/modemrelay` 与 init 脚本即可完全卸载。
+刷机内容：向模组 `/data/djonrelay/` 推入两个静态二进制与脚本，写
+`/etc/init.d/djonrelay` 自启（remount rw → 写入 → remount ro），不改动
+基带固件，删除 `/data/djonrelay` 与 init 脚本即可完全卸载。
 
 ### 使用
 
@@ -99,7 +103,7 @@ go run ./cmd/mkmanifest payload
 
 ## 配置
 
-模组侧 `/data/modemrelay/`（均为一行式文本文件，网页直刷自动写入）：
+模组侧 `/data/djonrelay/`（均为一行式文本文件，网页直刷自动写入）：
 
 | 文件 | 内容 | 默认 |
 |---|---|---|
@@ -121,7 +125,7 @@ go run ./cmd/mkmanifest payload
 ## 兼容性
 
 - 按 EG25-G / QDC507（大疆图传一代同源硬件）设计适配；其它高通 AT 模组
-  理论可用，AT 时序差异集中在 `cmd/modemrelay-agent/modem.go`。
+  理论可用，AT 时序差异集中在 `cmd/djonrelay-agent/modem.go`。
 - 刷机要求模组处于带 ADB 的 USB 模式；通话音频依赖模组侧语音桥（agent
   的 `--pcm <设备>` 参数），未接语音桥时客户端只提供通话信令。
 
@@ -129,7 +133,7 @@ go run ./cmd/mkmanifest payload
 
 - `go build` / `go vet` 通过；ARM32 交叉编译产出静态 ELF（device 2.1MB / agent 2.7MB）。
 - 本机端到端验证通过：隧道转发、Token 路由、控制面协议（fake modem 联调模式，
-  环境变量 `MODEMRELAY_AGENT_FAKE=1`）、WebSocket 网关。
+  环境变量 `DJONRELAY_AGENT_FAKE=1`）、WebSocket 网关。
 - **真机刷机与真实 AT 尚未实测**；AT 实现按标准 Quectel 语义编写，实测问题
   欢迎提 issue / PR。
 - Android / iOS 客户端源码就绪，未做真机构建验证。

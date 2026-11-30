@@ -1,13 +1,13 @@
 #!/bin/sh
 # ============================================================================
-# ModemRelay 守护循环（模块侧）
+# DJOneRelay 守护循环（模块侧）
 #
-# modemrelay-device 退出后 5 秒拉起；对 OOM（rc=137/Go fatal error）也能自愈。
-# 由 /etc/init.d/modemrelay 用 setsid 启动，脱离调用者会话。
+# djonrelay-device 退出后 5 秒拉起；对 OOM（rc=137/Go fatal error）也能自愈。
+# 由 /etc/init.d/djonrelay 用 setsid 启动，脱离调用者会话。
 # ============================================================================
-BASE=/data/modemrelay
-DAEMON="$BASE/modemrelay-device"
-AGENT="$BASE/modemrelay-agent"
+BASE=/data/djonrelay
+DAEMON="$BASE/djonrelay-device"
+AGENT="$BASE/djonrelay-agent"
 LOG="$BASE/log/device.log"
 
 export GOMEMLIMIT=9MiB
