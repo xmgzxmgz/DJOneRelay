@@ -16,3 +16,6 @@ data/
 # 编辑器
 .DS_Store
 *.swp
+
+# 载荷二进制（构建产物）
+/payload/simrelay-agent
