@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>SIMRelay 控制台</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  margin: 0; background: #0f1720; color: #e6edf3;
+  font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.app { max-width: 520px; margin: 0 auto; padding: 14px 14px 90px; }
+header { display: flex; align-items: center; gap: 10px; padding: 6px 2px 14px; }
+header h1 { font-size: 18px; margin: 0; flex: 1; }
+.dot { width: 9px; height: 9px; border-radius: 99px; background: #6b7a8c; }
+.dot.on { background: #2ea043; }
+.card { background: #16222e; border: 1px solid #24384a; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.card h2 { font-size: 13px; margin: 0 0 10px; color: #7cc7ff; letter-spacing: .5px; }
+.tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.tabs button {
+  flex: 1; background: #16222e; color: #93a4b5; border: 1px solid #24384a;
+  border-radius: 10px; padding: 10px 0; font-size: 14px; cursor: pointer;
+}
+.tabs button.on { color: #fff; border-color: #1d6fd4; background: #17324e; }
+button.act { background: #1d6fd4; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-size: 14px; cursor: pointer; }
+button.ghost { background: #24384a; color: #cfe1f2; border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+input, textarea {
+  width: 100%; background: #0f1720; color: #e6edf3; border: 1px solid #24384a;
+  border-radius: 8px; padding: 9px 12px; font-size: 14px; margin: 4px 0;
+  font-family: inherit;
+}
+textarea { resize: vertical; min-height: 64px; }
+label { font-size: 12px; color: #93a4b5; }
+.statusline { display: flex; gap: 14px; font-size: 13px; color: #9fb3c8; flex-wrap: wrap; }
+.statusline b { color: #e6edf3; }
+.sms { padding: 10px 4px; border-bottom: 1px solid #1c2c3a; }
+.sms:last-child { border-bottom: 0; }
+.sms .from { font-size: 13px; color: #7cc7ff; }
+.sms .txt { font-size: 14px; margin: 2px 0; word-break: break-all; }
+.sms .tm { font-size: 11px; color: #5e7f9b; }
+.sms.unread .from::after { content: " ●"; color: #e3b341; font-size: 10px; }
+.callbar { display: flex; gap: 10px; align-items: center; }
+.callstate { font-size: 14px; color: #e3b341; flex: 1; }
+.btn-danger { background: #b62324 !important; }
+.btn-ok { background: #2ea043 !important; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 100px;
+  background: #24384a; color: #fff; padding: 8px 18px; border-radius: 99px; font-size: 13px; display: none; }
+.hint { font-size: 12px; color: #5e7f9b; margin-top: 6px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="dot" id="connDot"></div>
+    <h1>SIMRelay 控制台</h1>
+  </header>
+
+  <div class="card" id="setupCard">
+    <h2>连接设置</h2>
+    <label>云端地址（ws:// 或 wss://，留空则用当前站点）</label>
+    <input id="server" placeholder="wss://cloud.example.com">
+    <label>Token</label>
+    <input id="token" placeholder="32 位 Token">
+    <div style="margin-top:10px;display:flex;gap:10px">
+      <button class="act" id="btnConnect">连接</button>
+      <button class="ghost" id="btnForget">清除记忆</button>
+    </div>
+    <div class="hint">Token 来自刷机完成页或 /flash/ 的「Token 回查」。</div>
+  </div>
+
+  <div id="main" class="hidden">
+    <div class="tabs">
+      <button data-tab="status" class="on">状态</button>
+      <button data-tab="sms">短信</button>
+      <button data-tab="call">通话</button>
+    </div>
+
+    <div class="card" id="tab-status">
+      <h2>模块状态</h2>
+      <div class="statusline">
+        <span>信号 <b id="stSignal">-</b></span>
+        <span>网络 <b id="stNet">-</b></span>
+        <span>运营商 <b id="stOp">-</b></span>
+        <span>本机号 <b id="stNum">-</b></span>
+      </div>
+      <div style="margin-top:12px"><button class="ghost" id="btnRefresh">刷新状态</button></div>
+    </div>
+
+    <div class="card" id="tab-sms">
+      <h2>短信</h2>
+      <div style="display:flex;gap:10px">
+        <button class="ghost" id="btnSmsList">刷新列表</button>
+      </div>
+      <div style="margin-top:12px">
+        <label>收件人</label><input id="smsTo" placeholder="+8613800138000">
+        <label>内容</label><textarea id="smsText" placeholder="短信内容…"></textarea>
+        <button class="act" id="btnSmsSend" style="margin-top:6px">发送</button>
+      </div>
+      <div id="smsList" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card" id="tab-call">
+      <h2>通话</h2>
+      <label>号码</label><input id="callNum" placeholder="10086">
+      <div style="display:flex;gap:10px;margin-top:10px">
+        <button class="act" id="btnDial">拨号</button>
+        <button class="act btn-danger hidden" id="btnHangup">挂断</button>
+        <button class="act btn-ok hidden" id="btnAnswer">接听</button>
+      </div>
+      <div class="callstate" id="callState" style="margin-top:10px"></div>
+      <div class="hint" id="voiceHint"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+<script src="console.js"></script>
+</body>
+</html>

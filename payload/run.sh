@@ -7,6 +7,7 @@
 # ============================================================================
 BASE=/data/simrelay
 DAEMON="$BASE/simrelay-device"
+AGENT="$BASE/simrelay-agent"
 LOG="$BASE/log/device.log"
 
 export GOMEMLIMIT=9MiB
@@ -24,6 +25,19 @@ cap_log() {
     test "$sz" -gt 524288 || return 0
     : >"$LOG" 2>/dev/null || true
 }
+
+# agent 循环：控制面 + 语音（独立守护，掉线自拉起）
+if [ -x "$AGENT" ]; then
+    (
+        while :; do
+            cap_log
+            printf '%s agent start\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" >>"$LOG"
+            "$AGENT" >>"$LOG" 2>&1
+            printf '%s agent exited rc=$?, retry in 5s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" >>"$LOG"
+            sleep 5
+        done
+    ) &
+fi
 
 while :; do
     cap_log

@@ -10,6 +10,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -23,6 +24,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"simrelay/internal/ws"
 )
 
 // ---------------------------------------------------------------------------
@@ -84,7 +87,13 @@ func (s *TokenStore) deviceByToken(token string) (string, bool) {
 type Session struct {
 	id     uint64
 	port   int
-	client net.Conn
+	client clientConn
+}
+
+// clientConn —— 客户端侧连接的最小接口（裸 TCP 或 WS 适配器都能满足）
+type clientConn interface {
+	io.Writer
+	Close() error
 }
 
 type Device struct {
@@ -370,6 +379,116 @@ func listenClient(port int, hub *Hub) {
 }
 
 // ---------------------------------------------------------------------------
+// WebSocket 网关（浏览器客户端用）：/ws/<port>?token=...
+//   控制面端口（非音频端口）：每条 WS text 消息 = 一行 JSON（网关补 \n）
+//   音频端口：WS binary 消息 = 原样 PCM 字节
+// ---------------------------------------------------------------------------
+
+type lineWriter struct {
+	ws  *ws.Conn
+	buf []byte
+}
+
+func (l *lineWriter) Write(p []byte) (int, error) {
+	l.buf = append(l.buf, p...)
+	for {
+		i := bytes.IndexByte(l.buf, '\n')
+		if i < 0 {
+			break
+		}
+		line := l.buf[:i]
+		l.buf = l.buf[i+1:]
+		if err := l.ws.WriteMessage(ws.OpText, line); err != nil {
+			return 0, err
+		}
+	}
+	return len(p), nil
+}
+
+func (l *lineWriter) Close() error { return l.ws.Close() }
+
+type rawWS struct{ ws *ws.Conn }
+
+func (r *rawWS) Write(p []byte) (int, error) {
+	if err := r.ws.WriteMessage(ws.OpBin, p); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+func (r *rawWS) Close() error { return r.ws.Close() }
+
+func (hub *Hub) handleWS(audioPort int, w http.ResponseWriter, r *http.Request) {
+	// 路径：/ws/<port>
+	port, err := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/ws/"))
+	if err != nil || port <= 0 {
+		http.Error(w, "bad port", http.StatusBadRequest)
+		return
+	}
+	token := r.URL.Query().Get("token")
+	d := hub.byToken(token)
+	if d == nil {
+		http.Error(w, "ERR invalid token or device offline", http.StatusUnauthorized)
+		return
+	}
+	hj, ok := w.(http.Hijacker)
+	if !ok {
+		http.Error(w, "no hijack", http.StatusInternalServerError)
+		return
+	}
+	conn, brw, err := hj.Hijack()
+	if err != nil {
+		return
+	}
+	wsc, err := ws.Upgrade(conn, brw.Reader, r.Header)
+	if err != nil {
+		_ = conn.Close()
+		return
+	}
+	wsc.SetUnderlying(conn)
+
+	var cc clientConn
+	if port == audioPort {
+		cc = &rawWS{ws: wsc}
+	} else {
+		cc = &lineWriter{ws: wsc}
+	}
+
+	d.smu.Lock()
+	d.next++
+	s := &Session{id: d.next, port: port, client: cc}
+	d.sess[s.id] = s
+	d.smu.Unlock()
+
+	if err := d.writeLine(fmt.Sprintf("OPEN %d %d\n", s.id, port)); err != nil {
+		d.dropSession(s.id)
+		return
+	}
+	log.Printf("[ws port=%d] 会话 %d -> 模块", port, s.id)
+
+	// WS → 模块
+	go func() {
+		defer d.dropSession(s.id)
+		for {
+			msg, err := wsc.ReadMessage()
+			if err != nil {
+				return
+			}
+			payload := msg.Data
+			if port != audioPort {
+				payload = bytes.TrimRight(payload, "\r\n")
+				payload = append(payload, '\n')
+			}
+			if len(payload) > 0 {
+				if werr := d.writeData(s.id, payload); werr != nil {
+					return
+				}
+			}
+		}
+	}()
+	// 模块 → WS 由 Device.serve 的 DATA 分支经 cc 写出
+}
+
+// ---------------------------------------------------------------------------
 // HTTP：Token API + 静态托管
 // ---------------------------------------------------------------------------
 
@@ -388,6 +507,8 @@ func main() {
 	tokenFile := flag.String("tokens", "tokens.json", "Token 存储文件")
 	payloadDir := flag.String("payload-dir", "payload", "载荷静态目录（/payload/）")
 	webDir := flag.String("web-dir", "web", "网页直刷静态目录（/flash/）")
+	consoleDir := flag.String("console-dir", "web/console", "Web 客户端静态目录（/app/）")
+	audioPort := flag.Int("audio-port", 7580, "音频业务端口（WS 网关按它切换二进制透传）")
 	flag.Parse()
 
 	store := NewTokenStore(*tokenFile)
@@ -461,6 +582,10 @@ func main() {
 
 	mux.Handle("/payload/", http.StripPrefix("/payload/", http.FileServer(http.Dir(*payloadDir))))
 	mux.Handle("/flash/", http.StripPrefix("/flash/", http.FileServer(http.Dir(*webDir))))
+	mux.Handle("/app/", http.StripPrefix("/app/", http.FileServer(http.Dir(*consoleDir))))
+	mux.HandleFunc("/ws/", func(w http.ResponseWriter, r *http.Request) {
+		hub.handleWS(*audioPort, w, r)
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/flash/", http.StatusFound)
 	})

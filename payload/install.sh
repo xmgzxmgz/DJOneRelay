@@ -39,7 +39,7 @@ fi
 
 say "== 1/5 权限复核 =="
 [ -x "$DST/simrelay-device" ] || { say "❌ 缺少 $DST/simrelay-device，安装中止"; exit 1; }
-chmod 755 "$DST/simrelay-device" "$DST/run.sh" 2>/dev/null || true
+chmod 755 "$DST/simrelay-device" "$DST/simrelay-agent" "$DST/run.sh" 2>/dev/null || true
 # 可选的内核模块 / 语音运行时（运营方按需放，本仓库不内置任何闭源模块）
 chmod 644 "$DST/kernel/"*.ko "$DST/voice-runtime/"* 2>/dev/null || true
 # 若模块需要加载内核模块（如语音桥），在这里集中处理；没有就跳过

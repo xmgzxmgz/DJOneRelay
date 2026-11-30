@@ -1,0 +1,84 @@
+# SIMRelay 客户端协议 v1
+
+本文定义**手机/网页客户端 ↔ 模块**之间的开放协议。客户端经云端中转
+（见 `PROTOCOL.md`）访问模块的两个本地端口，本协议即这两个端口上承载的内容。
+所有客户端实现（Web / Android / iOS）都遵循本协议，任何模块侧服务只要
+实现它即可被全部官方客户端使用。
+
+## 1. 端口与传输
+
+| 端口 | 内容 | 帧格式 |
+|---|---|---|
+| 7575 | 控制面（信令） | UTF-8 JSON，**每行一个对象**（`\n` 分隔） |
+| 7580 | 语音（可选） | 裸 PCM：8000 Hz / 16-bit / 单声道 / 小端，20ms 一帧（320 字节） |
+
+连接链路：`客户端 → 云端:7575 → [隧道] → 模块 127.0.0.1:7575`。
+云端侧客户端首行发 `CLIENT <token>`（原生 TCP）或直连 WS 网关
+（`/ws/7575?token=...`，见下）后即进入本协议。
+
+## 2. 控制面（7575，JSON 行）
+
+### 2.1 客户端 → 模块（请求）
+
+```json
+{"op":"hello"}                              // 建立后先发
+{"op":"status"}                             // 查询状态
+{"op":"sms.send","to":"+8613800138000","text":"你好"}
+{"op":"sms.list","start":0,"count":20}      // start 从 0 计
+{"op":"sms.read","id":3}                    // 标记已读并取回
+{"op":"sms.del","id":3}
+{"op":"call.dial","number":"10086"}         // 呼出
+{"op":"call.answer"}                        // 接听来电
+{"op":"call.hangup"}                        // 挂断（呼出/来电/通话中均可用）
+{"op":"call.dtmf","digit":"5"}              // 通话中发 DTMF
+```
+
+### 2.2 模块 → 客户端（响应与事件）
+
+对每个请求回一条同 `op` 的响应；异步事件用 `ev`。约定：
+**请求-响应必须回执**，事件随时可来，客户端必须都能处理。
+
+```json
+{"ev":"hello","proto":1,"agent":"simrelay-agent/0.1","voice":true}
+{"ev":"status","signal":23,"net":"LTE","operator":"CMCC","sim":1,"number":"+8613800138000"}
+{"ev":"sms.sent","ok":true,"to":"+8613800138000}
+{"ev":"sms.sent","ok":false,"err":"CMS ERROR: 500"}
+{"ev":"sms.list","total":2,"items":[{"id":1,"from":"+86...","text":"...","time":"26/11/30,09:00:00+32","unread":false}]}
+{"ev":"sms.read","ok":true,"id":3,"from":"...","text":"..."}
+{"ev":"sms.del","ok":true}
+{"ev":"call.state","state":"dialing|ringing|incoming|active|ended","number":"+86..."}
+{"ev":"sms.recv","from":"+86...","text":"...","time":"..."}     // 异步：新短信
+{"ev":"error","what":"..."}
+```
+
+`call.state` 状态机：`incoming`（来电）→ `active`（`call.answer`）→ `ended`；
+呼出 `dialing` → `ringing`（对端振铃）→ `active`/`ended`。
+
+## 3. 语音（7580，裸 PCM）
+
+- 双方连上后即持续互发 320 字节/20ms 的 PCM 帧；上行=客户端麦克风，
+  下行=对端声音。无 RTP 头（TCP 保序，丢包不适用；延迟抖动靠客户端 jitter buffer）。
+- 模块 `voice:false` 时（无语音桥/无 pcm 设备），7580 无数据，客户端只做信令。
+
+## 4. WebSocket 网关（浏览器专用）
+
+serverd 内置两个 WS 端点，供浏览器使用（浏览器无法连裸 TCP）：
+
+- `wss://云端/ws/7575?token=<token>` — 控制面。**每条 WS text 消息 = 一行 JSON**
+  （网关自动补 `\n` / 按行切分）。
+- `wss://云端/ws/7580?token=<token>` — 语音。**WS binary 消息 = 原样 PCM 字节**。
+
+## 5. 客户端实现清单（官方）
+
+| 端 | 位置 | 传输 |
+|---|---|---|
+| Web | `web/console/` | WebSocket 网关 |
+| Android | `clients/android/` | 原生 TCP（`CLIENT <token>` 首行） |
+| iOS | `clients/ios/` | Network.framework TCP（同上） |
+
+## 6. 设计约束（模块侧，写实现前必读）
+
+- 模块内存仅 ~43MB：agent 必须 `GOMEMLIMIT` 限流、禁止全量缓存短信历史。
+- 客户端可能随时断开：所有会话状态以模块为准，重连后重新 `hello`/`status`。
+- 短信中文用 UCS2 传输（AT 层历史原因），协议里 `text` 一律为 UTF-8 字符串，
+  编解码由模块侧 agent 负责。

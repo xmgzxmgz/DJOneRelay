@@ -29,13 +29,17 @@
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-三个组件：
+三个组件 + 四端客户端：
 
 | 组件 | 位置 | 语言 | 说明 |
 |---|---|---|---|
-| `serverd` | 云 VPS | Go | 隧道服务 + Token API + 静态托管 |
+| `serverd` | 云 VPS | Go | 隧道服务 + Token API + WS 网关 + 静态托管 |
 | `simrelay-device` | 4G 模块 | Go (ARM32) | 反向隧道客户端，静态编译 ~2MB |
-| `web/` | 云 VPS | 原生 JS | 浏览器内实现 ADB（WebUSB），网页直刷 |
+| `simrelay-agent` | 4G 模块 | Go (ARM32) | 控制面（AT：短信/通话/状态）+ 语音 PCM，支持 fake 联调模式 |
+| Web 客户端 | `web/console/` | 原生 JS | 浏览器经 WS 网关访问（`/app/`） |
+| Android | `clients/android/` | Kotlin/Compose | 原生 TCP |
+| iOS | `clients/ios/` | SwiftUI | Network.framework |
+| 刷机页 | `web/` | 原生 JS | WebUSB + ADB 网页直刷（`/flash/`） |
 
 ## 快速开始
 
@@ -78,7 +82,12 @@ go run ./cmd/mkmanifest payload
 
 ### 4. 客户端接入
 
-任何 TCP 客户端，连云端业务端口，**首行**发送：
+**手机 / 网页客户端**（推荐）：部署后打开 `https://你的服务器:8443/app/`，
+填 Token 即得 状态 / 短信收发 / 通话信令 / 音频 完整控制台；Android 与 iOS
+客户端见 `clients/`，均遵循 `docs/CLIENT-PROTOCOL.md`（模块侧由
+`simrelay-agent` 提供该协议实现）。
+
+**裸 TCP 调试**：任何 TCP 客户端，连云端业务端口，**首行**发送：
 
 ```
 CLIENT <token>\n
@@ -90,7 +99,8 @@ CLIENT <token>\n
 { printf 'CLIENT <token>\n'; cat; } | nc cloud.example.com 7575
 ```
 
-手机 App 侧同理（先发一行 CLIENT 再收发业务数据）。
+**浏览器 WebSocket 网关**：`wss://云端/ws/7575?token=...`（控制面，一条
+WS text 消息 = 一行 JSON）与 `/ws/7580`（音频，binary = 原样 PCM）。
 
 ## 模块侧文件布局
 
@@ -117,11 +127,13 @@ CLIENT <token>\n
 
 ## 已验证
 
-- [x] `go build` + `go vet` 通过
-- [x] ARM32 交叉编译产出静态 ELF（约 1.9MB）
-- [x] 本机端到端：serverd + simrelay-device + 模拟业务服务，
-      客户端经云端按 Token 路由转发，双向数据正确，错误 Token 被拒
-- [ ] 真机（QDC507 / EG25-G）刷机验证 —— 需要 USB 硬件，欢迎 PR 补充实测记录
+- [x] `go build` + `go vet` 通过；ARM32 交叉编译产出静态 ELF（device 2.1MB / agent 2.7MB）
+- [x] 隧道端到端：serverd + simrelay-device + 模拟业务，Token 路由转发，错误 Token 被拒
+- [x] 控制面端到端（fake modem）：hello / status / sms.list / sms.send → sms.recv 事件 /
+      通话 dialing→ringing→active→hangup→ended 全状态机
+- [x] WebSocket 网关：/ws 控制面握手 + JSON 行收发
+- [ ] 真机（QDC507 / EG25-G）刷机 + 真实 AT 验证 —— 需 USB 硬件，欢迎 PR 补充实测记录
+- [ ] Android / iOS 客户端真机跑通（源码就绪，需各自 SDK 构建）
 
 ## 与闭源"云端版"的差异
 
