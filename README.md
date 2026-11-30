@@ -12,9 +12,13 @@
 
 ## 界面预览
 
-| 网页刷机（/flash/） | 控制台（/app/，Web 与手机客户端同构） |
+| 网页刷机（/flash/） | 控制台 · 状态（/app/，Web 与手机客户端同构） |
 |---|---|
-| ![网页直刷](docs/ui-flash.svg) | ![控制台](docs/ui-console.svg) |
+| ![网页一键刷机](docs/screenshots/ui-flash.png) | ![控制台·状态](docs/screenshots/ui-console-status.png) |
+
+| 控制台 · 短信 | 控制台 · 工具（AT 控制台 / eSIM / 伪装） |
+|---|---|
+| ![控制台·短信](docs/screenshots/ui-console-sms.png) | ![控制台·工具](docs/screenshots/ui-console-tools.png) |
 
 由三部分组成，均可自行部署，无第三方服务依赖：
 
