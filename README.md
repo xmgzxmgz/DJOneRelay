@@ -16,9 +16,13 @@
 |---|---|
 | ![网页一键刷机](docs/screenshots/ui-flash.png) | ![控制台·会话](docs/screenshots/ui-console-sms.png) |
 
-| 会话详情（验证码可点击复制） | 通话页（拨号 + 呼叫记录） |
+| 会话详情（验证码可点击复制） | 通话页（记录 + 录音回放 + DTMF） |
 |---|---|
-| ![会话详情](docs/screenshots/ui-console-thread.png) | ![通话页·呼叫记录](docs/screenshots/ui-console-call.png) |
+| ![会话详情](docs/screenshots/ui-console-thread.png) | ![通话页](docs/screenshots/ui-console-call.png) |
+
+| 工具页（SOCKS5 代理 / USSD / 联系人 / eSIM） | 设备详情 |
+|---|---|
+| ![工具页](docs/screenshots/ui-console-proxy.png) | ![设备页](docs/screenshots/ui-console-status.png) |
 
 由三部分组成，均可自行部署，无第三方服务依赖：
 
