@@ -1,6 +1,6 @@
 // AudioBridge —— AudioTrack 播下行 PCM / AudioRecord 采上行 PCM
 // 8kHz、16-bit、单声道，20ms（320 字节）一帧
-package com.simrelay.app
+package com.modemrelay.app
 
 import android.annotation.SuppressLint
 import android.media.AudioFormat

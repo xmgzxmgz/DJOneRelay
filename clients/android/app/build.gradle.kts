@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.simrelay.app"
+    namespace = "com.modemrelay.app"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.simrelay.app"
+        applicationId = "com.modemrelay.app"
         minSdk = 26
         targetSdk = 34
         versionCode = 1

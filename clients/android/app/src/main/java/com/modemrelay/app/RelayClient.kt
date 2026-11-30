@@ -1,6 +1,6 @@
-// RelayClient —— SIMRelay 客户端核心：原生 TCP + Token 认证 + JSON 行控制协议
+// RelayClient —— ModemRelay 客户端核心：原生 TCP + Token 认证 + JSON 行控制协议
 // （协议见 docs/CLIENT-PROTOCOL.md；音频通道为裸 PCM 8k/16bit/mono）
-package com.simrelay.app
+package com.modemrelay.app
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel

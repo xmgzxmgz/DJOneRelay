@@ -1,13 +1,13 @@
-// simrelay-agent —— SIMRelay 模块侧控制面
+// modemrelay-agent —— ModemRelay 模块侧控制面
 //
 // 监听 127.0.0.1:7575（控制面，JSON 行，见 docs/CLIENT-PROTOCOL.md）
 //        与 127.0.0.1:7580（语音 PCM，若配置了 pcm 设备）。
-// 经 simrelay-device 反向隧道暴露给云端客户端。
+// 经 modemrelay-device 反向隧道暴露给云端客户端。
 //
 // AT 串口：打开配置的设备文件（如 /dev/ttyUSB0），用 busybox stty 配成
 // raw 115200，之后直接文件读写收发 AT 命令与 URC。
 //
-// 无硬件联调：SIMRELAY_AGENT_FAKE=1 时用内置 fake modem，可在普通电脑上
+// 无硬件联调：MODEMRELAY_AGENT_FAKE=1 时用内置 fake modem，可在普通电脑上
 // 跑通整条链路（serverd + device + agent + 客户端）。
 package main
 
@@ -446,7 +446,7 @@ type FakeModem struct {
 
 func NewFakeModem() *FakeModem {
 	m := &FakeModem{nextID: 1, events: make(chan Event, 16)}
-	m.sms = append(m.sms, map[string]any{"id": 0, "from": "+8613800138000", "text": "SIMRelay fake 短信一", "time": "26/11/30,09:00:00+32", "unread": true})
+	m.sms = append(m.sms, map[string]any{"id": 0, "from": "+8613800138000", "text": "ModemRelay fake 短信一", "time": "26/11/30,09:00:00+32", "unread": true})
 	m.nextID = 2
 	return m
 }

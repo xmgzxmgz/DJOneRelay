@@ -1,13 +1,13 @@
-// simrelay-device —— SIMRelay 模块端隧道客户端
+// modemrelay-device —— ModemRelay 模块端隧道客户端
 //
 // 运行在 4G 模块的嵌入式 Linux 上（busybox 环境，ARM32，内存极小）。
 // 主动外连云端服务端，把本机 127.0.0.1 上的业务端口（如 7575 控制面 /
 // 7580 音频）经隧道接出去，供手机客户端经云端中转访问。
 //
 // 配置（均为纯文本文件，一行内容）：
-//   $SIMRELAY_HOME/server   服务端地址 host:port
-//   $SIMRELAY_HOME/token    本机 Token
-//   $SIMRELAY_HOME/ports    要暴露的本地端口，逗号分隔（默认 7575,7580）
+//   $MODEMRELAY_HOME/server   服务端地址 host:port
+//   $MODEMRELAY_HOME/token    本机 Token
+//   $MODEMRELAY_HOME/ports    要暴露的本地端口，逗号分隔（默认 7575,7580）
 package main
 
 import (
@@ -27,7 +27,7 @@ import (
 
 const logMaxBytes = 512 * 1024
 
-// loadPortmap 读 $SIMRELAY_HOME/portmap（可选）。
+// loadPortmap 读 $MODEMRELAY_HOME/portmap（可选）。
 // 每行格式：云端端口=本地端口，例如 "7575=7575"。
 // 用于把云端业务端口映射到模块上不同的本地端口（本地测试也用它避让端口）。
 func loadPortmap(p string) map[string]string {
@@ -79,14 +79,14 @@ func readLine(br *bufio.Reader) (string, error) {
 }
 
 func main() {
-	base := envOr("SIMRELAY_HOME", "/data/simrelay")
+	base := envOr("MODEMRELAY_HOME", "/data/modemrelay")
 	_ = os.MkdirAll(base+"/log", 0o755)
 	logPath := base + "/log/device.log"
 	if f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
 		log.SetOutput(f)
 	}
 	capLog(logPath)
-	log.Printf("==== simrelay-device 启动，home=%s pid=%d ====", base, os.Getpid())
+	log.Printf("==== modemrelay-device 启动，home=%s pid=%d ====", base, os.Getpid())
 	// 单实例锁
 	lockPath := base + "/.device.pid"
 	if old := readTrim(lockPath); old != "" {

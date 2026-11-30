@@ -11,5 +11,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "SIMRelay"
+rootProject.name = "ModemRelay"
 include(":app")

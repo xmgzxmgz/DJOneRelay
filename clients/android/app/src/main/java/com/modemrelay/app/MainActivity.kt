@@ -1,5 +1,5 @@
 // MainActivity —— Compose UI：设置 / 状态 / 短信 / 通话
-package com.simrelay.app
+package com.modemrelay.app
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.size(9.dp).then(Modifier)) {
                         androidx.compose.foundation.CircleShape
                     }
-                    Text(if (connected) "SIMRelay · 已连接" else "SIMRelay · 未连接",
+                    Text(if (connected) "ModemRelay · 已连接" else "ModemRelay · 未连接",
                         fontSize = 18.sp, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
@@ -180,5 +180,5 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun prefs() = getSharedPreferences("simrelay", MODE_PRIVATE)
+    private fun prefs() = getSharedPreferences("modemrelay", MODE_PRIVATE)
 }

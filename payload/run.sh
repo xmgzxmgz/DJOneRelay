@@ -1,13 +1,13 @@
 #!/bin/sh
 # ============================================================================
-# SIMRelay 守护循环（模块侧）
+# ModemRelay 守护循环（模块侧）
 #
-# simrelay-device 退出后 5 秒拉起；对 OOM（rc=137/Go fatal error）也能自愈。
-# 由 /etc/init.d/simrelay 用 setsid 启动，脱离调用者会话。
+# modemrelay-device 退出后 5 秒拉起；对 OOM（rc=137/Go fatal error）也能自愈。
+# 由 /etc/init.d/modemrelay 用 setsid 启动，脱离调用者会话。
 # ============================================================================
-BASE=/data/simrelay
-DAEMON="$BASE/simrelay-device"
-AGENT="$BASE/simrelay-agent"
+BASE=/data/modemrelay
+DAEMON="$BASE/modemrelay-device"
+AGENT="$BASE/modemrelay-agent"
 LOG="$BASE/log/device.log"
 
 export GOMEMLIMIT=9MiB

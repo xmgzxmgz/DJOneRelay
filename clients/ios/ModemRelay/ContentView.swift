@@ -15,7 +15,7 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 HStack {
                     Circle().fill(r.connected ? .green : .gray).frame(width: 9, height: 9)
-                    Text(r.connected ? "SIMRelay · 已连接" : "SIMRelay · 未连接").font(.headline)
+                    Text(r.connected ? "ModemRelay · 已连接" : "ModemRelay · 未连接").font(.headline)
                     Spacer()
                 }.padding()
 

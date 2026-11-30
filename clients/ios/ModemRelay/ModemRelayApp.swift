@@ -1,8 +1,8 @@
-// SIMRelayApp.swift —— App 入口
+// ModemRelayApp.swift —— App 入口
 import SwiftUI
 
 @main
-struct SIMRelayApp: App {
+struct ModemRelayApp: App {
     var body: some Scene {
         WindowGroup { ContentView() }
     }

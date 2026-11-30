@@ -1,4 +1,4 @@
-# SIMRelay Android 客户端
+# ModemRelay Android 客户端
 
 Kotlin + Jetpack Compose，遵循 `docs/CLIENT-PROTOCOL.md`（原生 TCP，
 首行 `CLIENT <token>`，控制面 JSON 行，7580 裸 PCM 通话）。

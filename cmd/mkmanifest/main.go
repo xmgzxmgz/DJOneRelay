@@ -62,7 +62,7 @@ func main() {
 		os.Exit(1)
 	}
 	out := map[string]any{
-		"kind":  "simrelay-payload",
+		"kind":  "modemrelay-payload",
 		"files": files,
 	}
 	keys := make([]string, 0, len(files))

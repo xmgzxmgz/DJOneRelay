@@ -1,12 +1,12 @@
 #!/bin/sh
 # ============================================================================
-# SIMRelay 模块侧安装脚本（busybox sh 兼容）
+# ModemRelay 模块侧安装脚本（busybox sh 兼容）
 #
 # 用法: sh install.sh [SRC]
-#   SRC = 刷机器在模块上的暂存目录，默认 /data/simrelay-setup
+#   SRC = 刷机器在模块上的暂存目录，默认 /data/modemrelay-setup
 #
-# 约定：业务文件（simrelay-device / run.sh / token / server / portmap /
-# 内核模块等）由刷机器直接推到最终路径 /data/simrelay/，本脚本只负责：
+# 约定：业务文件（modemrelay-device / run.sh / token / server / portmap /
+# 内核模块等）由刷机器直接推到最终路径 /data/modemrelay/，本脚本只负责：
 #   1) 装开机自启（rootfs 只读，需先 remount rw）
 #   2) 权限复核
 #   3) 清理暂存目录（/data 空间极其有限，不留副本）
@@ -20,8 +20,8 @@
 # ============================================================================
 set -e
 
-SRC="${1:-/data/simrelay-setup}"
-DST=/data/simrelay
+SRC="${1:-/data/modemrelay-setup}"
+DST=/data/modemrelay
 LOG="$DST/log/install.log"
 
 say() { printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*" | tee -a "$LOG"; }
@@ -35,11 +35,11 @@ if [ -f "$DST/.device.pid" ]; then
     [ -n "$old" ] && kill "$old" 2>/dev/null || true
     rm -f "$DST/.device.pid"
 fi
-/etc/init.d/simrelay stop >/dev/null 2>&1 || true
+/etc/init.d/modemrelay stop >/dev/null 2>&1 || true
 
 say "== 1/5 权限复核 =="
-[ -x "$DST/simrelay-device" ] || { say "❌ 缺少 $DST/simrelay-device，安装中止"; exit 1; }
-chmod 755 "$DST/simrelay-device" "$DST/simrelay-agent" "$DST/run.sh" 2>/dev/null || true
+[ -x "$DST/modemrelay-device" ] || { say "❌ 缺少 $DST/modemrelay-device，安装中止"; exit 1; }
+chmod 755 "$DST/modemrelay-device" "$DST/modemrelay-agent" "$DST/run.sh" 2>/dev/null || true
 # 可选的内核模块 / 语音运行时（运营方按需放，本仓库不内置任何闭源模块）
 chmod 644 "$DST/kernel/"*.ko "$DST/voice-runtime/"* 2>/dev/null || true
 # 若模块需要加载内核模块（如语音桥），在这里集中处理；没有就跳过
@@ -53,15 +53,15 @@ fi
 
 say "== 2/5 装开机自启（rootfs 只读，先 remount）=="
 mount -o remount,rw / 2>/dev/null || true
-cp -f "$SRC/etc/simrelay.init" /etc/init.d/simrelay
-chmod 755 /etc/init.d/simrelay
-ln -sfn ../init.d/simrelay /etc/rc5.d/S99zz_simrelay
+cp -f "$SRC/etc/modemrelay.init" /etc/init.d/modemrelay
+chmod 755 /etc/init.d/modemrelay
+ln -sfn ../init.d/modemrelay /etc/rc5.d/S99zz_modemrelay
 mount -o remount,ro / 2>/dev/null || true
-ls -l /etc/init.d/simrelay /etc/rc5.d/S99zz_simrelay >>"$LOG" 2>&1 || true
+ls -l /etc/init.d/modemrelay /etc/rc5.d/S99zz_modemrelay >>"$LOG" 2>&1 || true
 
 say "== 3/5 清理暂存目录 =="
 case "$SRC" in
-    /data/simrelay-setup|/data/simrelay-setup/)
+    /data/modemrelay-setup|/data/modemrelay-setup/)
         rm -rf "$SRC" && say "  已删 $SRC" ;;
     *)
         say "  跳过（SRC=$SRC 不在暂存路径上）" ;;

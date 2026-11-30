@@ -1,4 +1,4 @@
-// SIMRelay Web 控制台 —— 经 WebSocket 网关访问模块（协议见 docs/CLIENT-PROTOCOL.md）
+// ModemRelay Web 控制台 —— 经 WebSocket 网关访问模块（协议见 docs/CLIENT-PROTOCOL.md）
 "use strict";
 
 const $ = id => document.getElementById(id);
@@ -30,8 +30,8 @@ function connect() {
     const base = wsBase();
     const token = $("token").value.trim();
     if (!token) { toast("请填 Token"); return; }
-    localStorage.setItem("simrelay.server", base);
-    localStorage.setItem("simrelay.token", token);
+    localStorage.setItem("modemrelay.server", base);
+    localStorage.setItem("modemrelay.token", token);
     setProgress(false);
     const url = base + "/ws/7575?token=" + encodeURIComponent(token);
     const ws = new WebSocket(url);
@@ -162,7 +162,7 @@ let audioCtx = null, audioNode = null, audioWs = null;
 
 function startAudio() {
     if (audioWs) return;
-    const token = localStorage.getItem("simrelay.token");
+    const token = localStorage.getItem("modemrelay.token");
     audioWs = new WebSocket(wsBase() + "/ws/7580?token=" + encodeURIComponent(token));
     audioWs.binaryType = "arraybuffer";
     audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
@@ -187,12 +187,12 @@ function stopAudio() {
 
 // ---------- UI 绑定 ----------
 window.addEventListener("DOMContentLoaded", () => {
-    $("server").value = localStorage.getItem("simrelay.server") || "";
-    $("token").value = localStorage.getItem("simrelay.token") || "";
+    $("server").value = localStorage.getItem("modemrelay.server") || "";
+    $("token").value = localStorage.getItem("modemrelay.token") || "";
     $("btnConnect").onclick = connect;
     $("btnForget").onclick = () => {
-        localStorage.removeItem("simrelay.server");
-        localStorage.removeItem("simrelay.token");
+        localStorage.removeItem("modemrelay.server");
+        localStorage.removeItem("modemrelay.token");
         toast("已清除记忆");
     };
     $("btnRefresh").onclick = refreshStatus;
@@ -211,5 +211,5 @@ window.addEventListener("DOMContentLoaded", () => {
         };
     });
     // 有记忆则自动连
-    if (localStorage.getItem("simrelay.token")) connect();
+    if (localStorage.getItem("modemrelay.token")) connect();
 });
